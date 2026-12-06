@@ -50,6 +50,21 @@ Each answer option maps 1:1 to an interpretation snippet already written in sect
 2. **Dev B: results page.** Render interpretations per answer + reflective questions + the closing professional-help note; share link with answers encoded in the URL ("play it with a friend").
 3. **Dev C: AI pipeline.** `/api/generate`: prompt builder from answers, fal call, caching, budget caps, loading/reveal state; pre-generate the scene backgrounds.
 
+## Non-technical roles (2 people)
+
+**Person 4: art direction + image generation (fal playground, no code)**
+- Hour 0–1: style guide. Lock the look from the base prompt in the notes (surreal minimalist desert at dusk, pastel, film grain, 9:16, no text). Try schnell / flux dev / nano-banana-2 side by side and pick a model.
+- Hour 1–3: generate the **8 empty scene backgrounds** (white room, desert, waterfall area, garden, etc., with **no object visible**, only light, shadow or a trace). Deliver: `public/scenes/<scene-id>.webp` + the exact prompt used.
+- Hour 3–5: write and test the **result-image prompt template** with placeholders (`{cube_material}`, `{horse_color}`, …). Try 10–15 answer combinations, note which words work. Hand the template to Dev C.
+- Owns the exploration budget: **max ~$25** of the $100 in the playground; the rest is reserved for real users.
+
+**Person 5: content + experience (spreadsheet + phone)**
+- Hour 0–2: turn the therapist notes into the **content sheet**: one row per option → `scene | question | option label (TR) | interpretation (TR) | image keyword (EN)`. Dev A imports it. Check sensitive wording (waterfall) with the therapist.
+- Hour 2–4: write the remaining copy: landing page, "not a scientific test" note, loading texts, share text, closing professional-help note.
+- Hour 4–6: **playtesting** on real phones with people outside the team, list of bugs/confusions. Prepare the demo + launch reel (the original Instagram concept now points to the app).
+
+Hand-off formats: a shared Google Sheet for content, a shared folder for images + prompts. Developers pull from these; non-technical people never need to touch the repo.
+
 ## Open product questions (to settle in Q&A)
 
 - Answer input: multiple-choice only, or also free text (then AI interprets)?
