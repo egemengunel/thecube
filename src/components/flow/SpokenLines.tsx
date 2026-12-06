@@ -7,37 +7,45 @@ import { voice } from "./voicePlayer";
 // A breath between spoken lines, for a slower, meditative rhythm.
 const LINE_GAP_MS = 1200;
 
-/** Shows and speaks clips line by line; tap to skip to the end, then a button continues. */
+/**
+ * Shows and speaks clips line by line; tap to skip to the end, then a button continues.
+ * Every line is laid out from the start (invisible until spoken), so the text never jumps.
+ * While `paused`, nothing is spoken; on resume the lines start again from the top.
+ */
 export function SpokenLines({
   clipIds,
   buttonLabel,
   onDone,
+  paused = false,
 }: {
   clipIds: string[];
   buttonLabel: string;
   onDone: () => void;
+  paused?: boolean;
 }) {
   const [shown, setShown] = useState(1);
   const [finished, setFinished] = useState(false);
   const key = clipIds.join("|");
 
   useEffect(() => {
-    let cancelled = false;
+    if (paused) return;
+    const controller = new AbortController();
     (async () => {
-      for (let i = 0; i < clipIds.length && !cancelled; i++) {
+      setFinished(false);
+      for (let i = 0; i < clipIds.length; i++) {
         setShown(i + 1);
-        await voice.say(clipIds[i]);
-        if (!cancelled && i < clipIds.length - 1) await new Promise((r) => setTimeout(r, LINE_GAP_MS));
+        if (!(await voice.sayAll([clipIds[i]], 0, controller.signal))) return;
+        if (i < clipIds.length - 1) {
+          await new Promise((r) => setTimeout(r, LINE_GAP_MS));
+          if (controller.signal.aborted) return;
+        }
       }
-      if (!cancelled) setFinished(true);
+      setFinished(true);
     })();
-    return () => {
-      cancelled = true;
-      voice.stop();
-    };
-    // Restart only when the lines change.
+    return () => controller.abort();
+    // Restart only when the lines change or after a pause.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, paused]);
 
   const skip = () => {
     voice.stop();
@@ -48,28 +56,33 @@ export function SpokenLines({
   return (
     <div className="flex flex-col gap-6" onClick={finished ? undefined : skip}>
       <div className="flex flex-col gap-2">
-        {clipIds.slice(0, shown).map((id, i) => (
+        {clipIds.map((id, i) => (
           <p
             key={id}
-            className={`font-serif text-2xl leading-snug text-white animate-fade-in sm:text-4xl ${i < shown - 1 ? "opacity-70" : ""}`}
+            aria-hidden={i >= shown}
+            className={`font-serif text-2xl leading-snug text-white transition-opacity duration-1000 sm:text-4xl ${
+              i >= shown ? "opacity-0" : i < shown - 1 ? "opacity-70" : "opacity-100"
+            }`}
           >
             {getClip(id).text}
           </p>
         ))}
       </div>
-      {finished ? (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onDone();
-          }}
-          className="self-start rounded-full bg-white px-6 py-3 text-sm font-medium text-[#1d1726] animate-fade-in active:scale-95"
-        >
-          {buttonLabel}
-        </button>
-      ) : (
-        <p className="text-xs text-white/50">Geçmek için dokun</p>
-      )}
+      <div className="h-12">
+        {finished ? (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onDone();
+            }}
+            className="self-start rounded-full bg-white px-6 py-3 text-sm font-medium text-[#1d1726] animate-fade-in active:scale-95"
+          >
+            {buttonLabel}
+          </button>
+        ) : (
+          <p className="pt-3 text-xs text-white/50">Geçmek için dokun</p>
+        )}
+      </div>
     </div>
   );
 }

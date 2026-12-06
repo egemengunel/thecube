@@ -1,6 +1,7 @@
 import { SCENE_ORDER, type Journey, type SceneId } from "@/content/types";
 
 const KEY = "kup.journey";
+const FLOW_KEY = "kup.flow";
 
 function browserStorage(): Storage | undefined {
   return typeof window === "undefined" ? undefined : window.sessionStorage;
@@ -46,6 +47,21 @@ export function saveJourney(j: Journey, storage: Storage | undefined = browserSt
 
 export function clearJourney(storage: Storage | undefined = browserStorage()): void {
   storage?.removeItem(KEY);
+  storage?.removeItem(FLOW_KEY);
+}
+
+/** The play flow's position (owned by the flow; opaque here). */
+export function saveFlow(snapshot: unknown, storage: Storage | undefined = browserStorage()): void {
+  storage?.setItem(FLOW_KEY, JSON.stringify(snapshot));
+}
+
+export function loadFlow<T>(storage: Storage | undefined = browserStorage()): T | null {
+  try {
+    const raw = storage?.getItem(FLOW_KEY);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 export function withAnswer(j: Journey, sceneId: SceneId, answer: string): Journey {

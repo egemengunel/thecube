@@ -26,6 +26,14 @@ describe("parseSceneRequest", () => {
     expect(parseSceneRequest({ ...ok, answer: "a".repeat(1000) }).ok).toBe(true);
   });
 
+  it.each(["/scenes/room.webp", "http://v3.fal.media/x.png", "https://evil.example.com/x.png", "javascript:alert(1)"])(
+    "drops a previousImageUrl that isn't a generated image: %s",
+    (url) => {
+      const r = parseSceneRequest({ ...ok, previousImageUrl: url });
+      expect(r.ok && r.value.previousImageUrl).toBeUndefined();
+    },
+  );
+
   it("drops a non-string previousImageUrl", () => {
     const r = parseSceneRequest({ ...ok, previousImageUrl: 42 });
     expect(r.ok && r.value.previousImageUrl).toBeUndefined();

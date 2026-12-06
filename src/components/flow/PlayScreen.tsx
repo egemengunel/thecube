@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { SCENE_ORDER } from "@/content/types";
+import { MAX_ANSWER_LENGTH, SCENE_ORDER } from "@/content/types";
 import { CLOSING_LINES, CRISIS_NOTE, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
 import {
   DISTRESS_CLOSING_ID,
@@ -12,8 +12,8 @@ import {
   phraseClipId,
   waitingClipId,
 } from "@/content/voice";
-import { loadJourney, saveJourney } from "@/lib/journey";
-import { flowReducer, type FlowAction, type FlowState } from "./flowReducer";
+import { loadFlow, loadJourney, saveFlow, saveJourney } from "@/lib/journey";
+import { flowReducer, snapshotOf, type FlowAction, type FlowSnapshot, type FlowState } from "./flowReducer";
 import { SceneImage } from "./SceneImage";
 import { AnswerBox, TextAnswer } from "./AnswerBox";
 import { SpokenLines } from "./SpokenLines";
@@ -25,29 +25,71 @@ const CLOSING_IDS = CLOSING_LINES.map((_, i) => closingClipId(i));
 
 // State stays null until the browser has loaded (or created) the journey:
 // sessionStorage and crypto.randomUUID() can't run during prerender.
-const reducer = (s: FlowState | null, a: FlowAction) =>
-  a.type === "LOAD" || s ? flowReducer(s as FlowState, a) : s;
+// `needsTap`: after a refresh mid-flow the browser blocks audio until the person taps once.
+type Screen = { flow: FlowState; needsTap: boolean } | null;
+type ScreenAction = FlowAction | { type: "TAPPED" };
 
-export function PlayScreen() {
-  const [state, dispatch] = useReducer(reducer, null);
-
-  useEffect(() => {
-    dispatch({ type: "LOAD", journey: loadJourney() });
-  }, []);
-
-  if (!state) return <Frame />;
-  return <Play state={state} dispatch={dispatch} />;
+function reducer(s: Screen, a: ScreenAction): Screen {
+  if (a.type === "LOAD") {
+    const flow = flowReducer(null as unknown as FlowState, a);
+    return { flow, needsTap: flow.phase !== "intro" && flow.phase !== "done" };
+  }
+  if (!s) return s;
+  if (a.type === "TAPPED") return { ...s, needsTap: false };
+  return { ...s, flow: flowReducer(s.flow, a) };
 }
 
-function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<FlowAction> }) {
+const DUZELTME = "\nDüzeltme: ";
+
+export function PlayScreen() {
+  const [screen, dispatch] = useReducer(reducer, null);
+
+  useEffect(() => {
+    dispatch({ type: "LOAD", journey: loadJourney(), snapshot: loadFlow<FlowSnapshot>() });
+  }, []);
+
+  if (!screen) return <Frame />;
+  return (
+    <Play
+      state={screen.flow}
+      dispatch={dispatch}
+      needsTap={screen.needsTap}
+      onTap={() => dispatch({ type: "TAPPED" })}
+    />
+  );
+}
+
+function Play({
+  state,
+  dispatch,
+  needsTap,
+  onTap,
+}: {
+  state: FlowState;
+  dispatch: React.Dispatch<FlowAction>;
+  needsTap: boolean;
+  onTap: () => void;
+}) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [paused, setPaused] = useState(false);
   const canStop = !["intro", "closing", "done"].includes(state.phase);
+  const silent = needsTap || paused;
 
   useEffect(() => {
     saveJourney(state.journey);
   }, [state.journey]);
+
+  const { index, phase, revised, revising } = state;
+  useEffect(() => {
+    saveFlow(snapshotOf({ ...state, index, phase, revised, revising }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, phase, revised, revising, state.journey.sessionId]);
+
+  // The break line is spoken after the paused content has stopped its own voice.
+  useEffect(() => {
+    if (paused) void voice.say(phraseClipId("pause"));
+  }, [paused]);
 
   useEffect(() => {
     if (state.phase === "done") router.replace("/result");
@@ -64,16 +106,26 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
     userImage && (state.phase === "reveal" || state.phase === "revising" || state.phase === "closing" || state.revising);
   const imageSrc = showUserImage ? userImage : scene.baseImage;
 
-  // What the guide says on entering each phase.
+  // What the guide says on entering each phase. Leaving the phase silences it.
   useEffect(() => {
-    if (state.phase === "generating") {
-      void voice.sayAll(state.revising ? [phraseClipId("ok")] : [phraseClipId("ok"), waitingClipId(sceneId)]);
-    } else if (state.phase === "reveal" && !state.revised) {
-      void voice.say(phraseClipId("revise"));
-    } else if (state.phase === "revising" || state.phase === "done") {
-      voice.stop();
-    }
-  }, [state.phase, state.revising, state.revised, sceneId]);
+    if (silent) return;
+    const ids =
+      state.phase === "generating"
+        ? state.revising
+          ? [phraseClipId("ok")]
+          : [phraseClipId("ok"), waitingClipId(sceneId)]
+        : state.phase === "reveal" && !state.revised
+          ? [phraseClipId("revise")]
+          : [];
+    if (ids.length === 0) return;
+    const controller = new AbortController();
+    void voice.sayAll(ids, 0, controller.signal);
+    return () => controller.abort();
+  }, [state.phase, state.revising, state.revised, sceneId, silent]);
+
+  // Room left for a correction inside the answer limit.
+  const correctionRoom = MAX_ANSWER_LENGTH - (state.journey.answers[sceneId]?.length ?? 0) - DUZELTME.length;
+  const canRevise = !state.revised && correctionRoom > 0;
 
   // Scenes after the first start with the guide's "put the last image aside" line.
   const narrationIds = [
@@ -86,12 +138,9 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
       <SceneImage src={imageSrc} alt={scene.title} pulsing={state.phase === "generating"} />
 
       <SoundToggle />
-      {canStop && !paused && (
+      {canStop && !paused && !needsTap && (
         <button
-          onClick={() => {
-            setPaused(true);
-            void voice.say(phraseClipId("pause"));
-          }}
+          onClick={() => setPaused(true)}
           className="absolute left-4 top-4 z-20 rounded-full bg-black/30 px-4 py-2 text-xs text-white/85 backdrop-blur-md transition hover:text-white sm:left-8 sm:top-8"
         >
           Bir mola
@@ -101,6 +150,23 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
         {state.phase !== "intro" && state.phase !== "closing" && <Progress index={state.index} />}
 
         <div className="mt-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-2xl">
+          {needsTap && (
+            <div className="flex flex-col gap-5 animate-fade-in">
+              <SceneTitle>{state.phase === "closing" ? "Kapanış" : scene.title}</SceneTitle>
+              <p className="font-serif text-2xl leading-snug text-white sm:text-4xl">Kaldığın yerden devam edelim.</p>
+              <PrimaryButton
+                onClick={() => {
+                  // Inside the tap, so browsers allow audio again.
+                  voice.unlock(narrationClipId(sceneId, 0));
+                  voice.stop();
+                  onTap();
+                }}
+              >
+                Devam et
+              </PrimaryButton>
+            </div>
+          )}
+
           {paused && canStop && (
             <div className="flex flex-col gap-5 animate-fade-in">
               <p className="font-serif text-2xl leading-snug text-white sm:text-4xl">{PHRASES.pause}</p>
@@ -125,7 +191,8 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
             </div>
           )}
 
-          {!(paused && canStop) && <>
+          {/* Kept mounted (hidden) during a break so typed text survives. */}
+          {!needsTap && <div className={paused && canStop ? "hidden" : "contents"}>
           {state.phase === "intro" &&
             (opening ? (
               <SpokenLines
@@ -150,6 +217,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
                 key={sceneId}
                 clipIds={narrationIds}
                 buttonLabel="Devam"
+                paused={paused}
                 onDone={() => dispatch({ type: "NARRATION_DONE" })}
               />
             </>
@@ -158,7 +226,12 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
           {state.phase === "writing" && (
             <>
               <SceneTitle>{scene.title}</SceneTitle>
-              <AnswerBox key={sceneId} scene={scene} onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })} />
+              <AnswerBox
+                key={sceneId}
+                scene={scene}
+                paused={paused}
+                onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
+              />
             </>
           )}
 
@@ -171,17 +244,22 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
           {state.phase === "failed" && (
             <div className="flex flex-col gap-4 animate-fade-in">
               <p className="font-serif text-lg text-white">Görüntün şu an oluşamadı.</p>
-              <PrimaryButton onClick={() => dispatch({ type: "RETRY" })}>Tekrar dene</PrimaryButton>
+              <div className="flex flex-wrap gap-3">
+                <PrimaryButton onClick={() => dispatch({ type: "RETRY" })}>Tekrar dene</PrimaryButton>
+                {state.revising && (
+                  <SecondaryButton onClick={() => dispatch({ type: "KEEP_CURRENT" })}>Şimdiki kalsın</SecondaryButton>
+                )}
+              </div>
             </div>
           )}
 
           {state.phase === "reveal" && (
             <div className="flex flex-col gap-5 animate-fade-in">
               <SceneTitle>{scene.title}</SceneTitle>
-              {!state.revised && <p className="font-serif text-xl text-white sm:text-2xl">{PHRASES.revise}</p>}
+              {canRevise && <p className="font-serif text-xl text-white sm:text-2xl">{PHRASES.revise}</p>}
               <div className="flex flex-wrap gap-3">
                 <PrimaryButton onClick={() => dispatch({ type: "NEXT" })}>Devam</PrimaryButton>
-                {!state.revised && (
+                {canRevise && (
                   <SecondaryButton onClick={() => dispatch({ type: "REVISE" })}>Bir şeyi değiştir</SecondaryButton>
                 )}
               </div>
@@ -195,6 +273,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
               <TextAnswer
                 placeholder="Örneğin: ışık biraz daha sarı olsun"
                 submitLabel="Değiştir"
+                maxLength={Math.max(0, correctionRoom)}
                 onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
                 onCancel={() => dispatch({ type: "CANCEL_REVISE" })}
               />
@@ -203,12 +282,13 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
 
           {state.phase === "closing" && (
             <SpokenLines
+              paused={paused}
               clipIds={state.journey.stopped ? [...CLOSING_IDS.slice(0, 4), DISTRESS_CLOSING_ID] : CLOSING_IDS}
               buttonLabel={state.journey.stopped ? "Devam" : "Sonuçları gör"}
               onDone={() => dispatch({ type: "FINISH" })}
             />
           )}
-          </>}
+          </div>}
         </div>
       </div>
     </Frame>
@@ -265,6 +345,8 @@ function useGeneration(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
       body: JSON.stringify({
         sessionId: journey.sessionId,
         sceneId,
+        // Same id for the same request (refresh, React dev double-run): Dev C can dedupe and not pay twice.
+        requestId: `${journey.sessionId}:${sceneId}:${state.revising ? "fix" : "scene"}:${journey.answers[sceneId]?.length ?? 0}`,
         answer: journey.answers[sceneId],
         // A correction edits this scene's own image; otherwise build on the previous scene.
         previousImageUrl: state.revising ? journey.images[sceneId] : previousId ? journey.images[previousId] : undefined,

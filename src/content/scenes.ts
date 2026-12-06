@@ -76,7 +76,7 @@ export const scenes: Scene[] = [
     waiting: "Cismin belirirken bir nefes al. Yanında biraz daha kal.",
     baseImage: "/scenes/cube.webp",
     imageInstruction:
-      "in the desert under {sky_and_time}, an object shaped like {shape}, {size_relative_to_figure}, made of {material}, {color}, {transparency}, {surface}, {position: resting on the sand / half buried / floating}, {motion: still / moving}, over-the-shoulder shot, the silhouette in the left foreground looking at the object. Use the person's own word for the shape; never assume a cube. Defaults: a plain object with vague outlines, human-sized, matte grey, on the sand.",
+      "in the desert under {sky_and_time}, an object shaped like {shape}, {size_relative_to_figure}, made of {material}, {color}, {transparency}, {surface}, {position: resting on the sand / half buried / floating}, {motion: still / moving}, over-the-shoulder shot, the silhouette in the left foreground looking at the object. Use exactly the person's own word for the shape; do not assume any particular shape. Defaults: a plain object with vague outlines, human-sized, matte grey, on the sand.",
   },
   {
     id: "waterfall",
@@ -151,15 +151,12 @@ export const scenes: Scene[] = [
   {
     id: "horizon",
     title: "Çölün Bitişi",
-    narration: [
-      "Fırtına yavaş yavaş diniyor. Hava duruluyor.",
-      "Etrafına bakıyorsun.",
-      "Yeniden yürümeye başlıyorsun.",
-      "Bir süre sonra çölün bittiği yere geliyorsun.",
-    ].join("\n"),
+    narration: ["Fırtına yavaş yavaş diniyor. Hava duruluyor.", "Etrafına bakıyorsun."].join("\n"),
+    // Script order: the horse question comes before the walk to the desert's edge,
+    // so the walk (Geçiş + Giriş) is read as part of the second question.
     questions: [
       "At nerede?",
-      "Çölün bittiği yerde ne var?",
+      "Yeniden yürümeye başlıyorsun. Bir süre sonra çölün bittiği yere geliyorsun. Çölün bittiği yerde ne var?",
       "Orada durup baktığında ne hissediyorsun?",
     ],
     hint: "Dur ve bak. Ne görüyorsun, ne duyuyorsun?",
