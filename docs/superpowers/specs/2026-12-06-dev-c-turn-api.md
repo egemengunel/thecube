@@ -62,15 +62,60 @@ Follow-up ids and texts (about 20 lines, for voice clips): `src/lib/ai/scene-car
 - Risk anywhere → `analysis` is only the therapist's risk sentence, `distress: true`. Intense distress → `distress: true` with the reading.
 - Waterfall uses the general wording ("arzu, tutku, yaşam enerjisi"), per the team decision.
 
+## `POST /api/transcribe` (new: speak the answers)
+
+The person's spoken answer as Turkish text (Wizper, Whisper v3 on fal). Speech → text → the usual `/api/turn` → `/api/scene` → `/api/clip`, so the whole play can be spoken. ~3–8 s per answer; Turkish verified live.
+
+Request: `multipart/form-data` with `sessionId` and `audio` (a `MediaRecorder` blob: `audio/webm` in Chrome/Firefox, `audio/mp4` in Safari; up to 8 MB).
+Response `200`: `{ "text": "…" }`. `""` = nothing was said (silence; Whisper's made-up "Altyazı M.K." is filtered). Errors `400`, `429`, `502`: ask the person to type instead.
+
+**Dev A (mic button in the answer box):** put the text **into the answer box, editable**, not straight to `/api/turn`: speech recognition sometimes splits words wrongly (live test: "Kum ılık" → "Kumlılık"), and the person should see and fix it before sending. The confirmation line ("Yani …, böyle mi?") is the second chance.
+
+```ts
+const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+const rec = new MediaRecorder(stream);
+const parts: Blob[] = [];
+rec.ondataavailable = (e) => parts.push(e.data);
+rec.onstop = async () => {
+  stream.getTracks().forEach((t) => t.stop());
+  const form = new FormData();
+  form.append("sessionId", sessionId);
+  form.append("audio", new Blob(parts, { type: rec.mimeType }), "answer");
+  const res = await fetch("/api/transcribe", { method: "POST", body: form });
+  const { text } = res.ok ? await res.json() : { text: "" };
+  // append `text` to the answer box; if "", say nothing was heard and offer typing
+};
+rec.start(); // … rec.stop() when the person taps the mic again
+```
+
+Privacy: the recording goes to fal storage only so Whisper can read it, with a 10-minute expiry; we don't keep it. Say so next to the mic button (e.g. "Sesin yalnızca yazıya çevrilmek için kullanılır, saklanmaz."). That copy needs the therapist's / team's OK (CLAUDE.md: no invented copy).
+
+## `POST /api/clip` (new, optional: the scenes as one continuous video)
+
+A 10 s video clip (H3 Max Turbo on fal, 768P portrait, 24 fps, MP4 with audio) that starts on the previous scene's final image and ends on this scene's final image. Played back to back, the nine clips are one continuous walk from the white room to the horizon. The first clip opens from plain white into the room. Same rules as the images: no person, only what the person said.
+
+Request:
+```json
+{ "sessionId": "…", "sceneId": "desert", "answer": "<same text as the final /api/scene call>", "fromImageUrl": "<exit's final imageUrl>", "toImageUrl": "<desert's final imageUrl>", "requestId": "…" }
+```
+- `fromImageUrl`: required except for `room` (the first scene).
+- Call it **once the scene's image is final** (the person moved on, or after the one correction), so a corrected image doesn't pay for two clips (~$0.40 each). The clip renders in ~13–25 s while the person answers the next scene.
+- Same `requestId` → same clip, never paid twice.
+
+Response `200`: `{ "videoUrl": "https://…mp4" }`, or `{ "videoUrl": null }` when video is turned off (`VIDEO_MODEL=off`), or `{ "distress": "risk" }`. Errors `400`, `429`, `502`: just show the still image for that scene.
+
+**Dev A/B (playback):** play the clips in scene order in one `<video>`, preloading the next clip so there's no gap; each clip's last frame is the next clip's first frame. If a clip is missing, show that scene's image for a few seconds instead. The audio is generated ambience: mute it or keep it, your call.
+
 ## Timing (live, Sunburst medium, 2026-12-06)
 
 - Image: ~15–30 s per scene (reading the answer ~3 s, drawing ~12–25 s). `low` quality is not meaningfully faster.
 - `/api/turn`: ~2–4 s (occasionally up to ~15 s when fal's queue is busy).
+- Clip: ~13–25 s (fal's own render time is a few seconds; the rest is the queue).
 - Reading: ~30 s. Each scene's details are read once and reused by `/api/turn`, `/api/scene` and `/api/analysis` (same server instance), so the reading only writes the text. **Dev A/B:** start `/api/analysis` as soon as the last answer is in, in parallel with the last image, instead of after it: the wait at the end then mostly disappears.
 
 ## Caps (in-memory, per server instance)
 
-Per session: 22 images, 90 turns, 3 analyses. Per IP per hour: 45 / 200 / 8. Global: `DAILY_IMAGE_CAP` images/day (default 300 ≈ $10 at Sunburst medium). Set a spending limit in the fal dashboard as the hard stop.
+Per session: 22 images, 90 turns, 3 analyses, 20 clips, 150 recordings. Per IP per hour: 45 / 200 / 8 / 40 / 300. Global: `DAILY_IMAGE_CAP` images/day (default 300 ≈ $10 at Sunburst medium), `DAILY_CLIP_CAP` clips/day (default 150 ≈ $60). A full play with video costs ≈ $4 (≈ $0.35 images + ≈ $3.60 clips). Set a spending limit in the fal dashboard as the hard stop.
 
 ## Open
 

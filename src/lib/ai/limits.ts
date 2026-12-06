@@ -36,6 +36,10 @@ export const CAPS = {
   scene: { perSession: 22, perIpHour: 45 },
   turn: { perSession: 90, perIpHour: 200 },
   analysis: { perSession: 3, perIpHour: 8 },
+  /** 9 clips + one redo per corrected scene. */
+  clip: { perSession: 20, perIpHour: 40 },
+  /** One recording per answer; follow-ups and retries included. */
+  transcribe: { perSession: 150, perIpHour: 300 },
 } as const;
 
 export type Route = keyof typeof CAPS;
@@ -45,12 +49,13 @@ export function checkCaps(
   route: Route,
   sessionId: string,
   ip: string,
-  dailyImageCap: number,
+  dailyCap: number,
 ): string | null {
   const caps = CAPS[route];
   if (!limiter.hit(`${route}:s:${sessionId}`, caps.perSession, DAY)) return "Session limit reached";
   if (!limiter.hit(`${route}:ip:${ip}`, caps.perIpHour, HOUR)) return "Too many requests, try again later";
-  if (route === "scene" && !limiter.hit("scene:global", dailyImageCap, DAY)) return "Daily image limit reached";
+  if (route === "scene" && !limiter.hit("scene:global", dailyCap, DAY)) return "Daily image limit reached";
+  if (route === "clip" && !limiter.hit("clip:global", dailyCap, DAY)) return "Daily video limit reached";
   return null;
 }
 
