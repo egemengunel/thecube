@@ -15,6 +15,18 @@ export type AnalysisRequest = {
   answers: Partial<Record<SceneId, string>>;
 };
 
+// Only images we generated may be fed back into the image model (fal output, or a Vercel Blob copy).
+const IMAGE_HOSTS = [".fal.media", ".public.blob.vercel-storage.com"];
+export function isGeneratedImageUrl(v: unknown): v is string {
+  if (typeof v !== "string") return false;
+  try {
+    const u = new URL(v);
+    return u.protocol === "https:" && IMAGE_HOSTS.some((h) => u.hostname.endsWith(h));
+  } catch {
+    return false;
+  }
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -40,7 +52,7 @@ export function parseSceneRequest(body: unknown): Parsed<SceneRequest> {
   const answer = cleanAnswer(body.answer);
   if (!answer) return { ok: false, error: `Answer must be 1–${MAX_ANSWER_LENGTH} characters` };
   const value: SceneRequest = { sessionId, sceneId: body.sceneId, answer };
-  if (typeof body.previousImageUrl === "string") value.previousImageUrl = body.previousImageUrl;
+  if (isGeneratedImageUrl(body.previousImageUrl)) value.previousImageUrl = body.previousImageUrl;
   return { ok: true, value };
 }
 

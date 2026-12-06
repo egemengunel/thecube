@@ -8,6 +8,11 @@
 > - The guide **never names the object** ("küp"); the scene is called "Cisim". The person's own word for the shape goes into the image.
 > - 18+ confirmation and the safety/crisis note are on the first screen of `/play`.
 > - The guide is voiced: xAI TTS "eve" on fal (slow delivery), 89 pre-generated clips in `public/audio/`. Listen at `/voices`.
+> - **For Dev C (from the Dev A review):**
+>   - `/api/scene` requests now carry an optional `requestId` (same value for the same request after a refresh or React's dev double-run). Cache by it so a repeat doesn't pay twice, and honour `request.signal`.
+>   - Raise the per-session cap: 9 scenes + 9 corrections + a few retries ≈ 22. Corrections send this scene's own image as `previousImageUrl`.
+>   - `previousImageUrl` is now only accepted from `*.fal.media` or `*.public.blob.vercel-storage.com` over https (`isGeneratedImageUrl` in `src/lib/validate.ts`).
+>   - Proposed: return an optional `distress: "none" | "mild" | "strong" | "risk"` from `/api/scene` so the flow can stop immediately on a risk statement (script 2.2) instead of waiting for the final analysis. Dev A will wire it to the existing stop path.
 > - **"Bir mola" (take a break) is available on every step.** If the person ends early, `Journey.stopped = true` and the flow goes through the grounding close with the support line. **Dev B:** on `/result`, when `stopped` is true, show a short, soft page (or none) with support info (112, talking to a professional), per script 2.2.
 
 Date: 2026-12-06 · Status: waiting for team approval

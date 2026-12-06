@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_ANSWER_LENGTH, type Scene } from "@/content/types";
 import { PHRASES } from "@/content/scenes";
 import { hintClipId, phraseClipId, questionClipId } from "@/content/voice";
@@ -9,30 +9,48 @@ import { voice } from "./voicePlayer";
 // Script 1.2: at least 3–4 s of silence after each question; a little more for a calmer rhythm.
 const QUESTION_GAP_MS = 4500;
 
-/** The scene's questions, read aloud one by one, with a free-text answer. */
-export function AnswerBox({ scene, onSubmit }: { scene: Scene; onSubmit: (answer: string) => void }) {
+/**
+ * The scene's questions, read aloud one by one, with a free-text answer.
+ * Stays mounted during a break (`paused`) so typed text isn't lost.
+ */
+export function AnswerBox({
+  scene,
+  onSubmit,
+  paused = false,
+}: {
+  scene: Scene;
+  onSubmit: (answer: string) => void;
+  paused?: boolean;
+}) {
   const [speaking, setSpeaking] = useState<number | null>(0);
   const [helper, setHelper] = useState<string | null>(null);
+  const questionsRead = useRef(false);
+  const loop = useRef<AbortController | null>(null);
 
+  // Read the questions once (not again after a break or a help line).
   useEffect(() => {
-    let cancelled = false;
+    if (paused || questionsRead.current) return;
+    const controller = new AbortController();
+    loop.current = controller;
     (async () => {
-      for (let i = 0; i < scene.questions.length && !cancelled; i++) {
+      for (let i = 0; i < scene.questions.length; i++) {
         setSpeaking(i);
-        await voice.say(questionClipId(scene.id, i));
-        if (!cancelled && i < scene.questions.length - 1) {
+        if (!(await voice.sayAll([questionClipId(scene.id, i)], 0, controller.signal))) return;
+        if (i < scene.questions.length - 1) {
           await new Promise((r) => setTimeout(r, QUESTION_GAP_MS));
+          if (controller.signal.aborted) return;
         }
       }
-      if (!cancelled) setSpeaking(null);
+      questionsRead.current = true;
+      setSpeaking(null);
     })();
-    return () => {
-      cancelled = true;
-      voice.stop();
-    };
-  }, [scene]);
+    return () => controller.abort();
+  }, [scene, paused]);
 
   const help = (text: string, clipId: string) => {
+    // Stop reading the questions so the help line isn't cut off by the next one.
+    questionsRead.current = true;
+    loop.current?.abort();
     setSpeaking(null);
     setHelper(text);
     void voice.say(clipId);
@@ -76,15 +94,17 @@ export function TextAnswer({
   submitLabel = "Devam",
   onSubmit,
   onCancel,
+  maxLength = MAX_ANSWER_LENGTH,
 }: {
   placeholder: string;
   submitLabel?: string;
   onSubmit: (answer: string) => void;
   onCancel?: () => void;
+  maxLength?: number;
 }) {
   const [text, setText] = useState("");
   const length = text.trim().length;
-  const valid = length > 0 && length <= MAX_ANSWER_LENGTH;
+  const valid = length > 0 && length <= maxLength;
 
   return (
     <form
@@ -97,15 +117,15 @@ export function TextAnswer({
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        maxLength={MAX_ANSWER_LENGTH + 200}
+        maxLength={maxLength + 200}
         rows={4}
         autoFocus
         placeholder={placeholder}
         className="w-full resize-none rounded-2xl border border-white/20 bg-black/40 p-4 text-base text-white placeholder:text-white/50 backdrop-blur-md focus:border-white/60 focus:outline-none sm:text-lg"
       />
       <div className="flex items-center justify-between gap-3">
-        <span className={`text-xs ${length > MAX_ANSWER_LENGTH ? "text-red-300" : "text-white/60"}`}>
-          {length}/{MAX_ANSWER_LENGTH}
+        <span className={`text-xs ${length > maxLength ? "text-red-300" : "text-white/60"}`}>
+          {length}/{maxLength}
         </span>
         <div className="flex gap-2">
           {onCancel && (

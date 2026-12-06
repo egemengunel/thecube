@@ -1,12 +1,66 @@
-// Placeholder — Dev B owns this page and replaces it.
+"use client";
+
 import Link from "next/link";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { Journey } from "@/content/types";
+import { loadJourney } from "@/lib/journey";
+import { resultMode } from "@/components/result/resultMode";
+import { DEMO_ENABLED, DEMO_JOURNEY } from "@/components/result/demo";
+import { StoryRecap } from "@/components/result/StoryRecap";
+import { Analysis } from "@/components/result/Analysis";
+import { SupportBox } from "@/components/result/SupportBox";
+import { ClosingNotes } from "@/components/result/ClosingNotes";
+
+function ResultInner() {
+  const params = useSearchParams();
+  const demo = DEMO_ENABLED && params.get("demo") === "1";
+  const [journey, setJourney] = useState<Journey | null | undefined>(undefined);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setJourney(demo ? DEMO_JOURNEY : loadJourney());
+  }, [demo]);
+
+  if (journey === undefined) return null;
+  const mode = resultMode(journey);
+
+  if (mode === "empty") {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center px-6 text-center">
+        {/* TODO(therapist): empty-state copy is ours. */}
+        <h1 className="font-serif text-3xl text-dusk-900">Henüz bir hikâyen yok</h1>
+        <p className="mt-3 text-dusk-700">Çölde yürümeye başlayınca burada görünecek.</p>
+        <Link href="/play" className="mt-8 rounded-full bg-dusk-800 px-8 py-4 font-medium text-dusk-50">
+          Oyuna başla
+        </Link>
+      </main>
+    );
+  }
+
+  // Script 2.2: the person chose to stop. Short and soft, support first, no analysis.
+  if (mode === "stopped") {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-10 py-10">
+        <SupportBox />
+        <ClosingNotes showShare={false} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-10 py-10">
+      <StoryRecap journey={journey!} />
+      <Analysis journey={journey!} demo={demo} />
+      <ClosingNotes />
+    </main>
+  );
+}
 
 export default function ResultPage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-black p-8 text-center text-white">
-      <p className="font-serif text-2xl">Sonuçlar burada olacak.</p>
-      <p className="text-sm text-white/60">Dev B bu sayfayı yapıyor. Cevapların tarayıcıda kaydedildi.</p>
-      <Link href="/play" className="underline">Oynamaya dön</Link>
-    </main>
+    <Suspense>
+      <ResultInner />
+    </Suspense>
   );
 }

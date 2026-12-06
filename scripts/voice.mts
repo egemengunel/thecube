@@ -72,7 +72,8 @@ async function synthesize(voice: string, text: string): Promise<string> {
   }
   if (provider === "xai") {
     // Calmer delivery: read slowly, and breathe between sentences.
-    const calm = `<slow>${text.replace(/([.?!…]) +(?=\S)/g, "$1 [pause] ")}</slow>`;
+    // Breathe only at sentence ends, not after a mid-sentence "…".
+    const calm = `<slow>${text.replace(/([.?!]) +(?=\S)/g, "$1 [pause] ")}</slow>`;
     const r = await fal.subscribe("xai/tts/v1", { input: { text: calm, voice: name as "ara", language: "tr" } });
     return (r.data as { audio: { url: string } }).audio.url;
   }
@@ -115,10 +116,15 @@ async function all(voice: string, force: boolean) {
   console.log(`${todo.length} clips to generate with ${voice}`);
 
   const failed: VoiceClip[] = [];
+  // Write the manifest as we go, so an interrupted run never leaves old hashes over new audio.
+  const save = () => writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
+  for (const c of todo) delete manifest.clips[c.id];
+  save();
   await inBatches(todo, 4, async (clip) => {
     try {
       await download(await synthesize(voice, speechOf(clip)), path.join(AUDIO_DIR, `${clip.id}.mp3`));
       manifest.clips[clip.id] = hashText(speechOf(clip));
+      save();
       console.log(`ok    ${clip.id}`);
     } catch (e) {
       failed.push(clip);

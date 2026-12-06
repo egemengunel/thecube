@@ -31,11 +31,15 @@ class VoicePlayer {
    */
   unlock(firstClipId: string) {
     if (typeof window === "undefined") return;
-    // Start the first clip right away; the component that speaks it restarts it cleanly.
+    // Start the first clip inside the tap; the component that speaks it restarts it cleanly.
     const audio = (this.audio ??= new Audio());
-    audio.src = clipFile(firstClipId);
-    audio.play().catch(() => {});
-    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+    if (clips[firstClipId]) {
+      audio.src = clipFile(firstClipId);
+      audio.play().catch(() => {});
+    }
+    const warmUp = new SpeechSynthesisUtterance(" ");
+    warmUp.volume = 0;
+    window.speechSynthesis?.speak(warmUp);
   }
 
   setMuted(muted: boolean) {
@@ -58,11 +62,12 @@ class VoicePlayer {
   }
 
   /**
-   * Speaks one clip and resolves when it has finished (or was stopped).
+   * Speaks one clip. Resolves `true` when it finished, `false` when it was interrupted
+   * (by stop() or by another say()), so sequences know to stop.
    * Uses the generated mp3 when it matches the current text, otherwise the browser's
    * Turkish voice, otherwise just waits a reading-time pause.
    */
-  async say(id: string): Promise<void> {
+  async say(id: string): Promise<boolean> {
     const clip = getClip(id);
     const text = clip.text;
     this.stop();
@@ -70,41 +75,74 @@ class VoicePlayer {
     this.current = controller;
     const { signal } = controller;
 
-    if (this.muted) return wait(readingMs(text) + (clip.pauseAfterMs ?? 0), signal);
-    const spoken =
-      (clips[id] === hashText(speechOf(clip)) && (await this.playFile(clipFile(id), signal))) ||
-      (!signal.aborted && (await this.speakBrowser(text, signal)));
-    if (signal.aborted) return;
-    return wait(spoken ? (clip.pauseAfterMs ?? 0) : readingMs(text) + (clip.pauseAfterMs ?? 0), signal);
+    const pause = clip.pauseAfterMs ?? 0;
+    if (this.muted) {
+      await wait(readingMs(text) + pause, signal);
+    } else {
+      const spoken =
+        (clips[id] === hashText(speechOf(clip)) && (await this.playFile(clipFile(id), signal))) ||
+        (!signal.aborted && (await this.speakBrowser(text, signal)));
+      if (!signal.aborted) await wait(spoken ? pause : readingMs(text) + pause, signal);
+    }
+    if (this.current === controller) this.current = null;
+    return !signal.aborted;
   }
 
-  /** Speaks clips one after another, with `gapMs` of silence after each. */
-  async sayAll(ids: string[], gapMs = 0, signal?: AbortSignal): Promise<void> {
-    for (const id of ids) {
-      if (signal?.aborted) return;
-      await this.say(id);
-      if (gapMs && !signal?.aborted) await new Promise((r) => setTimeout(r, gapMs));
+  /**
+   * Speaks clips one after another, with `gapMs` of silence between them.
+   * Stops when a clip is interrupted or `signal` aborts (aborting also silences the current clip).
+   */
+  async sayAll(ids: string[], gapMs = 0, signal?: AbortSignal): Promise<boolean> {
+    const onAbort = () => this.stop();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    try {
+      for (let i = 0; i < ids.length; i++) {
+        if (signal?.aborted || !(await this.say(ids[i]))) return false;
+        if (gapMs && i < ids.length - 1) {
+          await new Promise((r) => setTimeout(r, gapMs));
+          if (signal?.aborted) return false;
+        }
+      }
+      return true;
+    } finally {
+      signal?.removeEventListener("abort", onAbort);
     }
   }
 
+  /**
+   * Plays one file on the shared audio element. Each call uses its own listeners and only
+   * removes its own: an interrupted clip's late play() rejection must never touch the next
+   * clip's "ended" handler (that froze the guide after the first line).
+   */
   private playFile(src: string, signal: AbortSignal): Promise<boolean> {
     return new Promise((resolve) => {
       const audio = (this.audio ??= new Audio());
-      const done = (ok: boolean) => {
-        audio.onended = audio.onerror = null;
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        audio.removeEventListener("ended", onEnded);
+        audio.removeEventListener("error", onError);
+        signal.removeEventListener("abort", onAbort);
         resolve(ok);
       };
-      audio.onended = () => done(true);
-      audio.onerror = () => done(false);
-      signal.addEventListener("abort", () => (audio.pause(), done(true)), { once: true });
+      const onEnded = () => finish(true);
+      const onError = () => finish(false);
+      const onAbort = () => {
+        audio.pause();
+        finish(false);
+      };
+      audio.addEventListener("ended", onEnded);
+      audio.addEventListener("error", onError);
+      signal.addEventListener("abort", onAbort, { once: true });
       audio.src = src;
-      audio.play().catch(() => done(false));
+      audio.play().catch(() => finish(false));
     });
   }
 
   private speakBrowser(text: string, signal: AbortSignal): Promise<boolean> {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-    const voice = synth?.getVoices().find((v) => v.lang.toLowerCase().startsWith("tr"));
+    const voice = turkishVoice();
     if (!synth || !voice) return Promise.resolve(false);
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
@@ -113,10 +151,25 @@ class VoicePlayer {
       u.rate = 0.9;
       u.onend = () => resolve(true);
       u.onerror = () => resolve(false);
-      signal.addEventListener("abort", () => (synth.cancel(), resolve(true)), { once: true });
+      signal.addEventListener("abort", () => (synth.cancel(), resolve(false)), { once: true });
       synth.speak(u);
     });
   }
+}
+
+// Chrome fills getVoices() asynchronously; keep the Turkish one once it shows up.
+let trVoice: SpeechSynthesisVoice | undefined;
+function turkishVoice(): SpeechSynthesisVoice | undefined {
+  if (!trVoice && typeof window !== "undefined" && window.speechSynthesis) {
+    trVoice = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith("tr"));
+  }
+  return trVoice;
+}
+if (typeof window !== "undefined" && window.speechSynthesis) {
+  window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+    trVoice = undefined;
+    turkishVoice();
+  });
 }
 
 export const voice = new VoicePlayer();
