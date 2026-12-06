@@ -35,11 +35,23 @@ Each answer option maps 1:1 to an interpretation snippet already written in sect
 
 ## Decisions
 
-- **AI-first.** Generation (images, etc.) runs on a partner platform's services, on ~$100 of credits they're providing. Design for a budget: cache generations, cap calls per session, keep keys server-side. (Platform name/API: TBD.)
+- **AI-first on fal.ai**, ~$100 of partner credits. Proposed (not yet confirmed by the team):
+  - **Stack:** Next.js (App Router) + Tailwind on Vercel. `@fal-ai/client` called **only from our own server route** (`/api/generate`) with a fixed model + prompt template. Don't expose fal's generic `@fal-ai/server-proxy`: it lets any browser spend our credits on any model.
+  - **Result image:** one "your world" image per finished test (cube + garden + horse + storm + horizon built from the answers), 9:16. Prototype with `fal-ai/flux/schnell` (~$0.003/MP), ship with `fal-ai/nano-banana-2` (~$0.08/image ≈ 1,250 results) or `fal-ai/flux/dev` (~$0.025/MP) depending on quality.
+  - **Cache by answer hash** (Vercel Blob/KV) so identical answer sets never cost twice; per-session cap (e.g. 1 generation + 1 retry).
+  - **Scene backgrounds** (empty white room, empty desert, etc.) are pre-generated once and committed as static assets. No runtime cost, and no objects shown before the user imagines them.
+  - **Personalised text:** the therapist's interpretations are the base text; an optional LLM pass (fal's LLM endpoint, to be confirmed) only stitches/personalises them and never invents new meanings.
+  - Prices from fal's pricing page (Dec 2026); re-check with fal's pricing endpoint before launch.
+
+## Proposed split (3 devs, ~6h)
+
+0. **Contract first (~30 min, one person):** Next.js scaffold + `content/scenes.ts` types (scene → questions → options → interpretation snippet, Turkish) + `Answers` type. Everyone branches from this.
+1. **Dev A: content + question flow.** Transcribe all 8 scenes from the therapist notes into `content/scenes.ts`; build the step-by-step question UI over the static backgrounds.
+2. **Dev B: results page.** Render interpretations per answer + reflective questions + the closing professional-help note; share link with answers encoded in the URL ("play it with a friend").
+3. **Dev C: AI pipeline.** `/api/generate`: prompt builder from answers, fal call, caching, budget caps, loading/reveal state; pre-generate the scene backgrounds.
 
 ## Open product questions (to settle in Q&A)
 
-- Which partner platform/API, and which models (image, text, video?)
 - Answer input: multiple-choice only, or also free text (then AI interprets)?
 - What exactly gets generated: the user's cube/garden/horse image from their answers, a personalised written reading, both?
 - Accounts / saving results, or fully anonymous?
