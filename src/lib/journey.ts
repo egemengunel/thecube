@@ -1,0 +1,65 @@
+import { SCENE_ORDER, type Journey, type SceneId } from "@/content/types";
+
+const KEY = "kup.journey";
+
+function browserStorage(): Storage | undefined {
+  return typeof window === "undefined" ? undefined : window.sessionStorage;
+}
+
+export function newJourney(): Journey {
+  return { sessionId: crypto.randomUUID(), answers: {}, images: {} };
+}
+
+function isRecordOfStrings(v: unknown): v is Record<string, string> {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    !Array.isArray(v) &&
+    Object.values(v).every((x) => typeof x === "string")
+  );
+}
+
+export function loadJourney(storage: Storage | undefined = browserStorage()): Journey | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as Record<string, unknown>;
+    if (
+      typeof v?.sessionId !== "string" ||
+      !isRecordOfStrings(v.answers) ||
+      !isRecordOfStrings(v.images)
+    ) {
+      return null;
+    }
+    return { sessionId: v.sessionId, answers: v.answers, images: v.images };
+  } catch {
+    return null;
+  }
+}
+
+export function saveJourney(j: Journey, storage: Storage | undefined = browserStorage()): void {
+  storage?.setItem(KEY, JSON.stringify(j));
+}
+
+export function clearJourney(storage: Storage | undefined = browserStorage()): void {
+  storage?.removeItem(KEY);
+}
+
+export function withAnswer(j: Journey, sceneId: SceneId, answer: string): Journey {
+  return { ...j, answers: { ...j.answers, [sceneId]: answer } };
+}
+
+export function withImage(j: Journey, sceneId: SceneId, url: string): Journey {
+  return { ...j, images: { ...j.images, [sceneId]: url } };
+}
+
+/** Index of the first scene without an answer; 8 when all are answered. */
+export function currentSceneIndex(j: Journey): number {
+  const i = SCENE_ORDER.findIndex((id) => !j.answers[id]);
+  return i === -1 ? SCENE_ORDER.length : i;
+}
+
+export function isComplete(j: Journey): boolean {
+  return currentSceneIndex(j) === SCENE_ORDER.length;
+}
