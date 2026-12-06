@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/* Pastel dusk palette: the look of the desert at dusk from the therapist notes. */
+:root {
+  --dusk-50: #fbf6f1;
+  --dusk-100: #f4e9e1;
+  --dusk-200: #ead3cb;
+  --dusk-300: #d9b3b4;
+  --dusk-400: #b98fa6;
+  --dusk-500: #8f7397;
+  --dusk-600: #6a5880;
+  --dusk-700: #4f4166;
+  --dusk-800: #34294a;
+  --dusk-900: #231b36;
+  --sand: #e8c9a0;
+  --background: var(--dusk-50);
+  --foreground: var(--dusk-900);
+}
+
+@theme inline {
+  --color-dusk-50: var(--dusk-50);
+  --color-dusk-100: var(--dusk-100);
+  --color-dusk-200: var(--dusk-200);
+  --color-dusk-300: var(--dusk-300);
+  --color-dusk-400: var(--dusk-400);
+  --color-dusk-500: var(--dusk-500);
+  --color-dusk-600: var(--dusk-600);
+  --color-dusk-700: var(--dusk-700);
+  --color-dusk-800: var(--dusk-800);
+  --color-dusk-900: var(--dusk-900);
+  --color-sand: var(--sand);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans-body);
+  --font-serif: var(--font-serif-display);
+}
+
+body {
+  background: linear-gradient(180deg, var(--dusk-50) 0%, var(--dusk-100) 55%, var(--dusk-200) 100%);
+  background-attachment: fixed;
+  color: var(--foreground);
+  font-family: var(--font-sans-body), system-ui, sans-serif;
+  min-height: 100dvh;
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}

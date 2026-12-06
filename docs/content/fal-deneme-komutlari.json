@@ -1,0 +1,167 @@
+{
+  "model_onerisi": "Karakter referansıyla çalışan bir model (ör. fal-ai/ideogram/character); figür referansı için metinden görsel bir model.",
+  "oran": "9:16",
+  "stil_komutu": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing",
+  "komutlar": [
+    {
+      "id": "0",
+      "kullanici": "ortak",
+      "sahne": "0. Figür referansı",
+      "aciklama": "Yüzü görünmeyen, cinsiyeti ve yaşı belirsiz, sade giyimli bir siluet. Sonraki bütün sahnelerde karakter referansı olarak yüklenir.",
+      "prompt": "character reference: a faceless, gender-neutral human silhouette seen from behind, plain loose clothing in soft grey, simple short hair shape, standing upright, full body, soft painterly illustration, muted pastel palette, plain light background, no text",
+      "referans_gorsel": false
+    },
+    {
+      "id": "K1-1",
+      "kullanici": 1,
+      "sahne": "1. Beyaz oda",
+      "aciklama": "Dar, her yeri parlayan, ışığın kaynağı belli olmayan bir oda.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, an empty seamless white room with no doors and no windows, the walls glowing softly with light that seems to come from everywhere, the room feels narrow and close, the silhouette stands in the center, wide interior shot, one-point perspective",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-2",
+      "kullanici": 1,
+      "sahne": "2. Çıkış",
+      "aciklama": "Duvarda bir çatlak; figür onu iki eliyle itip genişletiyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, the same narrow glowing white room, a thin crack opens in the wall, the silhouette pushes the crack wider with both hands, warm light pouring through the widening gap, alone, side view, medium shot",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-3",
+      "kullanici": 1,
+      "sahne": "3. Çöl",
+      "aciklama": "Gün batımı, turuncu gökyüzü, ılık ve yumuşak kum.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a vast endless desert at sunset, orange sky, warm soft sand, the small silhouette stands alone, extreme wide shot, low horizon",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-4",
+      "kullanici": 1,
+      "sahne": "4. Cisim",
+      "aciklama": "Figür boyunda, buzlu camdan bir küre; kumun biraz üstünde süzülüp yavaşça dönüyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, in the desert under an orange sunset sky, a frosted glass sphere the same height as the figure, its inside only faintly visible, floating just above the sand and slowly rotating, over-the-shoulder shot, the silhouette in the left foreground looking at the sphere",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-4b",
+      "kullanici": 1,
+      "sahne": "4b. Cisim (düzeltme denemesi)",
+      "aciklama": "Kişinin düzeltmesi: \"Biraz daha parlak olsun.\"",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, in the desert under an orange sunset sky, a frosted glass sphere the same height as the figure, its inside only faintly visible, floating just above the sand and slowly rotating, the sphere glowing more brightly from within, over-the-shoulder shot, the silhouette in the left foreground looking at the sphere",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-5",
+      "kullanici": 1,
+      "sahne": "5. Şelale",
+      "aciklama": "Çok yüksek değil ama geniş, gürül gürül ve berrak; figür ellerini suya sokuyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a waterfall in the middle of the desert under an orange sunset sky, not very tall but wide, water rushing strongly, crystal clear, the clothed silhouette standing at the pool with hands in the water, splashing water on the face, low angle shot looking up, the figure small at the base",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-6",
+      "kullanici": 1,
+      "sahne": "6. Bahçe",
+      "aciklama": "Küçük ve derli toplu; alçak, beyaz, ahşap bir çit, aralık kapı, limon ağacı, sarı çiçekler.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a small tidy garden opening up in the desert under an orange sunset sky, a low white wooden fence with its gate slightly open, a lemon tree, a few yellow flowers and some wild grass, the silhouette at the gate, the waterfall faintly visible in the distance, medium wide shot from outside the fence, nostalgic warm atmosphere",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-7",
+      "kullanici": 1,
+      "sahne": "7. At",
+      "aciklama": "Büyük, doru (kızıl kahve) bir at; eğersiz, serbest, otluyor. Figür yavaşça yaklaşıp elini uzatıyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, back in the open desert under an orange sunset sky, a large bay horse with a reddish brown coat grazing calmly, bare with no saddle or reins, free, the silhouette slowly approaching with one hand extended, the horse sniffing the hand, the garden faintly visible far behind, medium shot",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-8",
+      "kullanici": 1,
+      "sahne": "8. Fırtına",
+      "aciklama": "Sarı, bulanık bir kum fırtınası; figür gözleri kapalı atın boynuna sarılmış, at şaha kalktıktan sonra yatışmış.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, the silhouette and the large bay horse caught together inside a yellow sandstorm in the desert, everything hazy and blurred with swirling sand, the silhouette with eyes closed hugging the horse's neck, the horse just settling down beside the figure after rearing, dramatic slightly tilted wide shot, natural weather only, no injury, no violence",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K1-9",
+      "kullanici": 1,
+      "sahne": "9. Fırtına sonrası ve çölün bitişi",
+      "aciklama": "Sakin, mavi bir deniz; figür ona doğru yürüyor, doru at birkaç adım arkasından geliyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, the edge where the desert ends, beyond it a calm blue sea, clear sky after the storm, the silhouette slowly walking toward the sea, the bay horse following a few steps behind, seen from behind, wide shot, no other people",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-1",
+      "kullanici": 2,
+      "sahne": "1. Beyaz oda",
+      "aciklama": "Karanlık, çok küçük; duvarlar üstüne geliyor gibi.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, an empty seamless room with no doors and no windows, dim and dark, very small, the walls seem to close in, the silhouette stands in the center, wide interior shot, one-point perspective, heavy but not frightening mood",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-2",
+      "kullanici": 2,
+      "sahne": "2. Çıkış",
+      "aciklama": "Tavanda küçük bir açıklık ve içeri sızan bir ışık; figür yorgun, ışığa bakıyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, the same small dark room, a small opening appears in the ceiling letting in a soft beam of light, the silhouette looking up toward the light with a tired posture, about to climb out, alone, side view, medium shot",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-3",
+      "kullanici": 2,
+      "sahne": "3. Çöl",
+      "aciklama": "Gri, bulutlu, rüzgârlı; kum soğuk.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a vast endless desert under a grey overcast sky, windy, cold pale sand drifting gently, the small silhouette stands alone, extreme wide shot, low horizon, muted cool tones",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-4",
+      "kullanici": 2,
+      "sahne": "4. Cisim",
+      "aciklama": "Figürden küçük, taştan bir küp; üzerinde bir çatlak var, yarısı kuma gömülü.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, in the grey windy desert, a stone cube smaller than the figure, a visible crack across its surface, half buried in the cold sand, still, over-the-shoulder shot, the silhouette in the left foreground looking at the cube, quiet melancholic mood",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-5",
+      "kullanici": 2,
+      "sahne": "5. Şelale",
+      "aciklama": "İnce bir su, neredeyse kurumuş; figür uzaktan bakıyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a waterfall in the middle of the grey desert, only a thin trickle of water, almost dried up, the clothed silhouette watching from a distance, low angle shot, the figure small, muted cool tones",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-6",
+      "kullanici": 2,
+      "sahne": "6. Bahçe",
+      "aciklama": "Yüksek taş duvar, kilitli kapı; bahçenin içi görünmüyor, figür dışarıda.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a garden in the grey desert enclosed by a tall stone wall, a locked wooden gate, the inside of the garden not visible, the silhouette standing outside the gate, the waterfall faintly visible in the distance, medium wide shot",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-7",
+      "kullanici": 2,
+      "sahne": "7. At",
+      "aciklama": "Uzakta koşan siyah bir at; figür yaklaşmıyor, uzakta duruyor.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, in the open grey desert, a black horse galloping far away, the silhouette standing still at a distance, not approaching, the walled garden faintly visible behind, wide shot",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-8",
+      "kullanici": 2,
+      "sahne": "8. Fırtına",
+      "aciklama": "Zemin hafifçe sarsılıyor, kum fırtınası kalkıyor; figür donup kalmış, at fırtınaya doğru kaçıyor; fırtına uzaklaşıyor. Yıkıntı ya da enkaz çizilmez.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, a sandstorm rising over the grey desert, the ground trembling slightly, the silhouette standing frozen and still, the black horse running away into the storm, the storm already drifting further away, dramatic slightly tilted wide shot, natural weather only, no collapsing structures, no rubble, no injury, no violence",
+      "referans_gorsel": true
+    },
+    {
+      "id": "K2-9",
+      "kullanici": 2,
+      "sahne": "9. Fırtına sonrası ve çölün bitişi",
+      "aciklama": "Çölün ötesi sisli; sis hafifçe aralanıyor. Figür duruyor, at yok.",
+      "prompt": "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing, the edge where the desert ends, beyond it a soft fog, the fog beginning to part slightly with a hint of light, the silhouette standing still, seen from behind, no horse, no other people, wide shot, gentle hopeful mood",
+      "referans_gorsel": true
+    }
+  ]
+}
