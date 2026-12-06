@@ -61,11 +61,11 @@ describe("journey", () => {
   it("currentSceneIndex counts answered scenes in order", () => {
     let j = newJourney();
     expect(currentSceneIndex(j)).toBe(0);
-    j = withAnswer(withAnswer(j, "room", "a"), "desert", "b");
+    j = withAnswer(withAnswer(j, "room", "a"), "exit", "b");
     expect(currentSceneIndex(j)).toBe(2);
     expect(isComplete(j)).toBe(false);
     for (const id of SCENE_ORDER) j = withAnswer(j, id, "x");
-    expect(currentSceneIndex(j)).toBe(8);
+    expect(currentSceneIndex(j)).toBe(SCENE_ORDER.length);
     expect(isComplete(j)).toBe(true);
   });
 });

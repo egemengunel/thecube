@@ -1,30 +1,33 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { SceneId } from "@/content/types";
-import { narrationClipId } from "@/content/voice";
+import { getClip } from "@/content/voice";
 import { voice } from "./voicePlayer";
 
-/** Shows and speaks the narration line by line; tap to skip to the end. */
-export function Narration({
-  sceneId,
-  text,
+// A breath between spoken lines, for a slower, meditative rhythm.
+const LINE_GAP_MS = 1200;
+
+/** Shows and speaks clips line by line; tap to skip to the end, then a button continues. */
+export function SpokenLines({
+  clipIds,
+  buttonLabel,
   onDone,
 }: {
-  sceneId: SceneId;
-  text: string;
+  clipIds: string[];
+  buttonLabel: string;
   onDone: () => void;
 }) {
-  const lines = text.split("\n");
   const [shown, setShown] = useState(1);
   const [finished, setFinished] = useState(false);
+  const key = clipIds.join("|");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      for (let i = 0; i < lines.length && !cancelled; i++) {
+      for (let i = 0; i < clipIds.length && !cancelled; i++) {
         setShown(i + 1);
-        await voice.say(narrationClipId(sceneId, i), lines[i]);
+        await voice.say(clipIds[i]);
+        if (!cancelled && i < clipIds.length - 1) await new Promise((r) => setTimeout(r, LINE_GAP_MS));
       }
       if (!cancelled) setFinished(true);
     })();
@@ -32,26 +35,29 @@ export function Narration({
       cancelled = true;
       voice.stop();
     };
-    // Restart only for a new scene.
+    // Restart only when the lines change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sceneId, text]);
+  }, [key]);
 
   const skip = () => {
     voice.stop();
-    setShown(lines.length);
+    setShown(clipIds.length);
     setFinished(true);
   };
 
   return (
     <div className="flex flex-col gap-6" onClick={finished ? undefined : skip}>
       <div className="flex flex-col gap-2">
-        {lines.slice(0, shown).map((line, i) => (
-          <p key={i} className="font-serif text-2xl leading-snug text-white animate-fade-in sm:text-4xl">
-            {line}
+        {clipIds.slice(0, shown).map((id, i) => (
+          <p
+            key={id}
+            className={`font-serif text-2xl leading-snug text-white animate-fade-in sm:text-4xl ${i < shown - 1 ? "opacity-70" : ""}`}
+          >
+            {getClip(id).text}
           </p>
         ))}
       </div>
-      {finished && (
+      {finished ? (
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -59,8 +65,10 @@ export function Narration({
           }}
           className="self-start rounded-full bg-white px-6 py-3 text-sm font-medium text-[#1d1726] animate-fade-in active:scale-95"
         >
-          Devam
+          {buttonLabel}
         </button>
+      ) : (
+        <p className="text-xs text-white/50">Geçmek için dokun</p>
       )}
     </div>
   );

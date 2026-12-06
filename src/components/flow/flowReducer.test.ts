@@ -56,13 +56,45 @@ describe("flowReducer", () => {
     expect(s.journey.images.room).toBe(getScene("room").baseImage);
   });
 
-  it("finishes after the last scene", () => {
+  it("goes through the closing after the last scene, then finishes", () => {
     let j = newJourney();
-    for (const id of SCENE_ORDER.slice(0, 7)) j = withImage(withAnswer(j, id, "x"), id, "u");
+    for (const id of SCENE_ORDER.slice(0, -1)) j = withImage(withAnswer(j, id, "x"), id, "u");
     let s = run(initFlow(j), { type: "NARRATION_DONE" }, { type: "SUBMIT", answer: "deniz" }, { type: "IMAGE_READY", url: "u" });
-    expect(s.index).toBe(7);
+    expect(s.index).toBe(SCENE_ORDER.length - 1);
     s = run(s, { type: "NEXT" });
-    expect(s.phase).toBe("done");
+    expect(s.phase).toBe("closing");
+    expect(run(s, { type: "FINISH" }).phase).toBe("done");
+  });
+
+  const revealed = () =>
+    run(initFlow(null), { type: "BEGIN" }, { type: "NARRATION_DONE" }, { type: "SUBMIT", answer: "loş bir oda" }, { type: "IMAGE_READY", url: "https://v3.fal.media/1.png" });
+
+  it("allows exactly one correction per scene", () => {
+    let s = run(revealed(), { type: "REVISE" });
+    expect(s.phase).toBe("revising");
+    s = run(s, { type: "SUBMIT", answer: "ışık sarı olsun" });
+    expect(s.phase).toBe("generating");
+    expect(s.journey.answers.room).toBe("loş bir oda\nDüzeltme: ışık sarı olsun");
+    expect(s.revising).toBe(true);
+    s = run(s, { type: "IMAGE_READY", url: "https://v3.fal.media/2.png" });
+    expect(s.journey.images.room).toBe("https://v3.fal.media/2.png");
+    expect(run(s, { type: "REVISE" }).phase).toBe("reveal");
+  });
+
+  it("cancelling a correction returns to the reveal", () => {
+    expect(run(revealed(), { type: "REVISE" }, { type: "CANCEL_REVISE" }).phase).toBe("reveal");
+  });
+
+  it("a failed correction keeps the first image", () => {
+    const s = run(revealed(), { type: "REVISE" }, { type: "SUBMIT", answer: "x" }, { type: "IMAGE_FAILED" }, { type: "RETRY" }, { type: "IMAGE_FAILED" });
+    expect(s.phase).toBe("reveal");
+    expect(s.journey.images.room).toBe("https://v3.fal.media/1.png");
+  });
+
+  it("the next scene starts with a fresh correction allowance", () => {
+    const s = run(revealed(), { type: "NEXT" });
+    expect(s.revised).toBe(false);
+    expect(s.revising).toBe(false);
   });
 
   it("resumes a saved journey at the next unanswered scene", () => {

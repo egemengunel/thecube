@@ -2,31 +2,27 @@
 //
 //   npm run voice -- --samples                 # one sentence in several voices → public/audio/samples/
 //   npm run voice -- --voice minimax:Calm_Woman # all clips (skips unchanged ones)
+//   npm run voice -- --voice gemini:Sulafat      # Gemini 2.5 Pro TTS (also gemini-flash:, eleven2:, eleven3:, xai:)
 //   npm run voice -- --voice xai:ara --force    # regenerate everything
 //
 // Needs FAL_KEY in .env.local.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fal } from "@fal-ai/client";
-import { hashText, voiceClips, type VoiceClip } from "../src/content/voice";
+import { hashText, speechOf, voiceClips, type VoiceClip } from "../src/content/voice";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const AUDIO_DIR = path.join(ROOT, "public/audio");
 const MANIFEST = path.join(ROOT, "src/content/voice-manifest.json");
 
 const SAMPLE_TEXT =
-  "Hoş geldin. Kendini bembeyaz bir odada hayal et. Kapısı yok, penceresi yok. Oda nasıl, aydınlık mı, loş mu?";
+  "Rahat bir yere otur. Ayaklarını yere bas. İstersen gözlerini kapat, istemezsen önünde bir noktaya bak. Şimdi dikkatini yavaşça kendine çevir. Kendini bembeyaz bir odada buluyorsun. Kapısı yok, penceresi yok. Etrafına bak. Oda nasıl?";
 
-const SAMPLE_VOICES = [
-  "minimax:Calm_Woman",
-  "minimax:Wise_Woman",
-  "minimax:Patient_Man",
-  "minimax:Deep_Voice_Man",
-  "minimax:Friendly_Person",
-  "xai:ara",
-  "xai:sal",
-  "xai:eve",
-];
+// Delivery direction for models that take one (Gemini).
+const STYLE =
+  "You are a therapist guiding a calm meditation in a quiet therapy room. Speak Turkish slowly, softly and steadily, in a low, warm, reassuring voice that makes the listener feel completely safe. Flowing and unhurried, with gentle natural pauses between sentences and after questions. No excitement, no performance, no smiling voice: grounded and serene.";
+
+const SAMPLE_VOICES = ["xai:eve"];
 
 type Manifest = { voice: string; clips: Record<string, string> };
 
@@ -46,18 +42,41 @@ async function synthesize(voice: string, text: string): Promise<string> {
     const r = await fal.subscribe("fal-ai/minimax/speech-2.8-hd", {
       input: {
         prompt: text,
-        voice_setting: { voice_id: name, speed: 0.9 },
+        voice_setting: { voice_id: name, speed: 0.82 },
         language_boost: "Turkish",
         output_format: "url",
       },
     });
     return (r.data as { audio: { url: string } }).audio.url;
   }
-  if (provider === "xai") {
-    const r = await fal.subscribe("xai/tts/v1", { input: { text, voice: name as "ara", language: "tr" } });
+  if (provider === "gemini" || provider === "gemini-flash") {
+    const r = await fal.subscribe("fal-ai/gemini-tts", {
+      input: {
+        prompt: text,
+        style_instructions: STYLE,
+        voice: name,
+        model: provider === "gemini" ? "gemini-2.5-pro-tts" : "gemini-2.5-flash-tts",
+        language_code: "Turkish (Turkey)",
+        output_format: "mp3",
+      } as never,
+    });
     return (r.data as { audio: { url: string } }).audio.url;
   }
-  throw new Error(`Unknown voice provider in "${voice}" (use minimax:<id> or xai:<id>)`);
+  if (provider === "eleven2" || provider === "eleven3") {
+    const endpoint =
+      provider === "eleven2" ? "fal-ai/elevenlabs/tts/multilingual-v2" : "fal-ai/elevenlabs/tts/eleven-v3";
+    const r = await fal.subscribe(endpoint, {
+      input: { text, voice: name, language_code: "tr", stability: 0.75, ...(provider === "eleven2" ? { speed: 0.8 } : {}) } as never,
+    });
+    return (r.data as { audio: { url: string } }).audio.url;
+  }
+  if (provider === "xai") {
+    // Calmer delivery: read slowly, and breathe between sentences.
+    const calm = `<slow>${text.replace(/([.?!…]) +(?=\S)/g, "$1 [pause] ")}</slow>`;
+    const r = await fal.subscribe("xai/tts/v1", { input: { text: calm, voice: name as "ara", language: "tr" } });
+    return (r.data as { audio: { url: string } }).audio.url;
+  }
+  throw new Error(`Unknown voice provider in "${voice}" (minimax|xai|gemini|gemini-flash|eleven2|eleven3:<voice>)`);
 }
 
 async function download(url: string, file: string) {
@@ -91,15 +110,15 @@ async function all(voice: string, force: boolean) {
   const manifest: Manifest = { voice, clips: sameVoice ? { ...old.clips } : {} };
 
   const todo = voiceClips().filter(
-    (c) => !(sameVoice && old.clips[c.id] === hashText(c.text) && existsSync(path.join(AUDIO_DIR, `${c.id}.mp3`))),
+    (c) => !(sameVoice && old.clips[c.id] === hashText(speechOf(c)) && existsSync(path.join(AUDIO_DIR, `${c.id}.mp3`))),
   );
   console.log(`${todo.length} clips to generate with ${voice}`);
 
   const failed: VoiceClip[] = [];
   await inBatches(todo, 4, async (clip) => {
     try {
-      await download(await synthesize(voice, clip.text), path.join(AUDIO_DIR, `${clip.id}.mp3`));
-      manifest.clips[clip.id] = hashText(clip.text);
+      await download(await synthesize(voice, speechOf(clip)), path.join(AUDIO_DIR, `${clip.id}.mp3`));
+      manifest.clips[clip.id] = hashText(speechOf(clip));
       console.log(`ok    ${clip.id}`);
     } catch (e) {
       failed.push(clip);

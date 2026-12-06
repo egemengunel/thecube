@@ -3,6 +3,7 @@
 
 export type SceneId =
   | "room"
+  | "exit"
   | "desert"
   | "cube"
   | "waterfall"
@@ -13,6 +14,7 @@ export type SceneId =
 
 export const SCENE_ORDER: SceneId[] = [
   "room",
+  "exit",
   "desert",
   "cube",
   "waterfall",
@@ -26,9 +28,11 @@ export type Scene = {
   id: SceneId;
   title: string; // TR "Küp"
   narration: string; // TR guided-imagination text, lines separated by \n
-  questions: string[]; // TR therapist questions, shown as guidance
+  questions: string[]; // TR open question(s) + emotion question, read aloud one by one
+  hint: string; // TR sensory scaffold ("duyusal iskele"), offered when the person is stuck
+  waiting: string; // TR line spoken while the image is generating
   baseImage: string; // "/scenes/cube.webp"
-  imageInstruction: string; // EN what this scene adds to the image
+  imageInstruction: string; // EN prompt template from the therapist's scene card ({placeholders} filled by Dev C)
 };
 
 export type Journey = {

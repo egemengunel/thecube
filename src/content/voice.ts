@@ -1,30 +1,57 @@
-// What the voice says, in order. Audio files are generated once by
-// `npm run voice` into public/audio/<id>.mp3 and listed in voice-manifest.json.
+// Everything the guide says, in order. Audio is generated once by
+// `npm run voice -- --voice <voice>` into public/audio/<id>.mp3 and listed in voice-manifest.json.
 import type { SceneId } from "./types";
-import { CLOSING_LINE, scenes } from "./scenes";
+import { CLOSING_LINES, DISTRESS_CLOSING, OPENING_LINES, PHRASES, scenes } from "./scenes";
 
-export type VoiceClip = { id: string; text: string };
+/** `pauseAfterMs`: silence the player keeps after the clip (works with any TTS provider). */
+export type VoiceClip = { id: string; text: string; pauseAfterMs?: number };
 
-export const WELCOME_ID = "welcome";
-export const CLOSING_ID = "closing";
+export type PhraseKey = keyof typeof PHRASES;
 
-// New copy (not in the therapist notes yet): needs the therapist's sign-off.
-export const WELCOME_TEXT =
-  "Hoş geldin. Şimdi seninle küçük bir yolculuğa çıkacağız. Sana bazı sorular soracağım. Uzun uzun düşünme; aklına ilk gelen görüntüyü yaz.";
-
+export const openingClipId = (i: number) => `opening-${i}`;
+export const closingClipId = (i: number) => `closing-${i}`;
 export const narrationClipId = (scene: SceneId, line: number) => `${scene}-n${line}`;
 export const questionClipId = (scene: SceneId, q: number) => `${scene}-q${q}`;
+export const hintClipId = (scene: SceneId) => `${scene}-hint`;
+export const waitingClipId = (scene: SceneId) => `${scene}-wait`;
+export const phraseClipId = (key: PhraseKey) =>
+  `phrase-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+export const DISTRESS_CLOSING_ID = "closing-distress";
 export const clipFile = (id: string) => `/audio/${id}.mp3`;
 
+// Silences the script asks for (section 5: ~15 s for three breaths; section 7).
+const PAUSES_MS: Record<string, number> = {
+  "Birlikte üç nefes alalım…": 12000,
+  "Şimdi dikkatini nefesine getir. Birkaç nefes…": 6000,
+  "Hazır olduğunda gözlerini aç ve bulunduğun yere dön.": 2000,
+};
+
+const clip = (id: string, text: string): VoiceClip =>
+  PAUSES_MS[text] ? { id, text, pauseAfterMs: PAUSES_MS[text] } : { id, text };
+
+/** What the TTS engine reads for a clip. */
+export const speechOf = (c: VoiceClip) => c.text;
+
 export function voiceClips(): VoiceClip[] {
-  const clips: VoiceClip[] = [{ id: WELCOME_ID, text: WELCOME_TEXT }];
+  const clips: VoiceClip[] = OPENING_LINES.map((t, i) => clip(openingClipId(i), t));
   for (const s of scenes) {
-    s.narration.split("\n").forEach((text, i) => clips.push({ id: narrationClipId(s.id, i), text }));
-    s.questions.forEach((text, i) => clips.push({ id: questionClipId(s.id, i), text }));
+    s.narration.split("\n").forEach((t, i) => clips.push(clip(narrationClipId(s.id, i), t)));
+    s.questions.forEach((t, i) => clips.push(clip(questionClipId(s.id, i), t)));
+    clips.push(clip(hintClipId(s.id), s.hint));
+    clips.push(clip(waitingClipId(s.id), s.waiting));
   }
-  clips.push({ id: CLOSING_ID, text: CLOSING_LINE });
+  CLOSING_LINES.forEach((t, i) => clips.push(clip(closingClipId(i), t)));
+  clips.push(clip(DISTRESS_CLOSING_ID, DISTRESS_CLOSING));
+  for (const key of Object.keys(PHRASES) as PhraseKey[]) clips.push(clip(phraseClipId(key), PHRASES[key]));
   return clips;
 }
+
+const byId = new Map(voiceClips().map((c) => [c.id, c]));
+export const getClip = (id: string): VoiceClip => {
+  const c = byId.get(id);
+  if (!c) throw new Error(`Unknown voice clip: ${id}`);
+  return c;
+};
 
 /** FNV-1a over UTF-16 code units, as 8 hex chars. Used to spot clips whose text changed. */
 export function hashText(text: string): string {

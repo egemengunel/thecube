@@ -9,14 +9,18 @@ export type Phase =
   | "generating" // waiting for /api/scene
   | "failed" // first failure: offer a retry
   | "reveal" // the user's image is shown
-  | "done"; // all 8 scenes finished
+  | "revising" // the person writes their one correction for this scene
+  | "closing" // grounding close after the last scene
+  | "done"; // finished, go to /result
 
 export type FlowState = {
   journey: Journey;
-  index: number; // 0..7
+  index: number; // 0..SCENE_ORDER.length-1
   phase: Phase;
   failures: number; // for the current scene
   attempt: number; // bumps on every new generation request
+  revised: boolean; // the one correction for this scene has been used
+  revising: boolean; // the current generation is a correction (send the current image as input)
 };
 
 export type FlowAction =
@@ -27,14 +31,17 @@ export type FlowAction =
   | { type: "IMAGE_READY"; url: string }
   | { type: "IMAGE_FAILED" }
   | { type: "RETRY" }
-  | { type: "NEXT" };
+  | { type: "REVISE" }
+  | { type: "CANCEL_REVISE" }
+  | { type: "NEXT" }
+  | { type: "FINISH" };
 
 const sceneIdAt = (i: number) => SCENE_ORDER[i];
 
 /** Builds the starting state, resuming a saved journey at the first scene without an image. */
 export function initFlow(saved: Journey | null): FlowState {
   const journey = saved ?? newJourney();
-  const base = { journey, failures: 0, attempt: 0 };
+  const base = { journey, failures: 0, attempt: 0, revised: false, revising: false };
   const index = SCENE_ORDER.findIndex((id) => !journey.images[id]);
 
   if (index === -1) return { ...base, index: SCENE_ORDER.length - 1, phase: "done" };
@@ -55,36 +62,59 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       return s.phase === "narration" ? { ...s, phase: "writing" } : s;
 
     case "SUBMIT": {
-      const answer = a.answer.trim();
-      if (s.phase !== "writing" || !answer || answer.length > MAX_ANSWER_LENGTH) return s;
-      return {
-        ...s,
-        journey: withAnswer(s.journey, sceneIdAt(s.index), answer),
-        phase: "generating",
-        failures: 0,
-        attempt: s.attempt + 1,
-      };
+      const text = a.answer.trim();
+      if (!text) return s;
+      const id = sceneIdAt(s.index);
+      if (s.phase === "writing") {
+        if (text.length > MAX_ANSWER_LENGTH) return s;
+        return { ...s, journey: withAnswer(s.journey, id, text), phase: "generating", failures: 0, attempt: s.attempt + 1 };
+      }
+      if (s.phase === "revising") {
+        const answer = `${s.journey.answers[id] ?? ""}\nDüzeltme: ${text}`.trim();
+        if (answer.length > MAX_ANSWER_LENGTH) return s;
+        return {
+          ...s,
+          journey: withAnswer(s.journey, id, answer),
+          phase: "generating",
+          failures: 0,
+          attempt: s.attempt + 1,
+          revised: true,
+          revising: true,
+        };
+      }
+      return s;
     }
 
     case "IMAGE_READY":
       if (s.phase !== "generating") return s;
-      return { ...s, journey: withImage(s.journey, sceneIdAt(s.index), a.url), phase: "reveal" };
+      return { ...s, journey: withImage(s.journey, sceneIdAt(s.index), a.url), phase: "reveal", revising: false };
 
     case "IMAGE_FAILED": {
       if (s.phase !== "generating") return s;
       const failures = s.failures + 1;
       if (failures < 2) return { ...s, failures, phase: "failed" };
-      // Second failure: don't block the story, continue with the base image.
+      // Second failure: don't block the story. Keep the image we have (a failed correction),
+      // otherwise continue with the base image.
       const id = sceneIdAt(s.index);
-      return { ...s, failures, journey: withImage(s.journey, id, getScene(id).baseImage), phase: "reveal" };
+      const journey = s.journey.images[id] ? s.journey : withImage(s.journey, id, getScene(id).baseImage);
+      return { ...s, failures, journey, phase: "reveal", revising: false };
     }
 
     case "RETRY":
       return s.phase === "failed" ? { ...s, phase: "generating", attempt: s.attempt + 1 } : s;
 
+    case "REVISE":
+      return s.phase === "reveal" && !s.revised ? { ...s, phase: "revising" } : s;
+
+    case "CANCEL_REVISE":
+      return s.phase === "revising" ? { ...s, phase: "reveal" } : s;
+
     case "NEXT":
       if (s.phase !== "reveal") return s;
-      if (s.index >= SCENE_ORDER.length - 1) return { ...s, phase: "done" };
-      return { ...s, index: s.index + 1, phase: "narration", failures: 0 };
+      if (s.index >= SCENE_ORDER.length - 1) return { ...s, phase: "closing" };
+      return { ...s, index: s.index + 1, phase: "narration", failures: 0, revised: false, revising: false };
+
+    case "FINISH":
+      return s.phase === "closing" ? { ...s, phase: "done" } : s;
   }
 }

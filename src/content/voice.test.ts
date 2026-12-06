@@ -1,24 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { scenes } from "./scenes";
-import { clipFile, hashText, narrationClipId, questionClipId, voiceClips, WELCOME_ID, CLOSING_ID } from "./voice";
+import { CLOSING_LINES, OPENING_LINES, PHRASES, scenes } from "./scenes";
+import {
+  clipFile,
+  getClip,
+  hashText,
+  narrationClipId,
+  phraseClipId,
+  questionClipId,
+  speechOf,
+  voiceClips,
+} from "./voice";
 
 describe("voice clips", () => {
   const clips = voiceClips();
 
-  it("starts with the welcome and ends with the closing line", () => {
-    expect(clips[0].id).toBe(WELCOME_ID);
-    expect(clips.at(-1)!.id).toBe(CLOSING_ID);
-    expect(clips.at(-1)!.text).toBe("Gördüklerini aklında tut.");
+  it("starts with the opening and covers every spoken line once", () => {
+    expect(clips[0].text).toBe("Birazdan seninle kısa bir hayal oyunu oynayacağız.");
+    const expected =
+      OPENING_LINES.length +
+      scenes.reduce((n, s) => n + s.narration.split("\n").length + s.questions.length + 2, 0) +
+      CLOSING_LINES.length +
+      1 +
+      Object.keys(PHRASES).length;
+    expect(clips.length).toBe(expected);
   });
 
-  it("has one clip per narration line and per question, in order", () => {
-    const expected = scenes.reduce(
-      (n, s) => n + s.narration.split("\n").length + s.questions.length,
-      2,
-    );
-    expect(clips.length).toBe(expected);
-    expect(clips.find((c) => c.id === narrationClipId("room", 0))!.text).toBe("Bir an dur.");
-    expect(clips.find((c) => c.id === questionClipId("cube", 1))!.text).toBe("Neyden yapılmış, ne renk?");
+  it("finds clips by scene, line and phrase", () => {
+    expect(getClip(narrationClipId("room", 1)).text).toBe("Kendini bembeyaz bir odada buluyorsun.");
+    expect(getClip(questionClipId("cube", 0)).text).toBe("Bu cismi anlat.");
+    expect(phraseClipId("dontKnow")).toBe("phrase-dont-know");
+    expect(getClip(phraseClipId("revise")).text).toContain("Değiştirmek istediğin tek bir şey");
+  });
+
+  it("keeps a silence after the breathing line, outside the spoken text", () => {
+    const breath = clips.find((c) => c.text === "Birlikte üç nefes alalım…")!;
+    expect(breath.pauseAfterMs).toBe(12000);
+    expect(speechOf(breath)).toBe("Birlikte üç nefes alalım…");
   });
 
   it("has unique, file-safe ids", () => {

@@ -54,7 +54,7 @@ export function withImage(j: Journey, sceneId: SceneId, url: string): Journey {
   return { ...j, images: { ...j.images, [sceneId]: url } };
 }
 
-/** Index of the first scene without an answer; 8 when all are answered. */
+/** Index of the first scene without an answer; SCENE_ORDER.length when all are answered. */
 export function currentSceneIndex(j: Journey): number {
   const i = SCENE_ORDER.findIndex((id) => !j.answers[id]);
   return i === -1 ? SCENE_ORDER.length : i;

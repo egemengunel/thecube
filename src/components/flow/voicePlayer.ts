@@ -1,7 +1,7 @@
 "use client";
 
 import manifest from "@/content/voice-manifest.json";
-import { clipFile, hashText } from "@/content/voice";
+import { clipFile, getClip, hashText, speechOf } from "@/content/voice";
 
 const MUTE_KEY = "kup.muted";
 const clips = (manifest as { clips: Record<string, string> }).clips;
@@ -25,6 +25,19 @@ class VoicePlayer {
     if (typeof window !== "undefined") this.muted = localStorage.getItem(MUTE_KEY) === "1";
   }
 
+  /**
+   * Call inside the "Başla" tap: iOS only lets an audio element play later
+   * if it was started from a user gesture once.
+   */
+  unlock(firstClipId: string) {
+    if (typeof window === "undefined") return;
+    // Start the first clip right away; the component that speaks it restarts it cleanly.
+    const audio = (this.audio ??= new Audio());
+    audio.src = clipFile(firstClipId);
+    audio.play().catch(() => {});
+    window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+  }
+
   setMuted(muted: boolean) {
     this.muted = muted;
     localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
@@ -45,24 +58,33 @@ class VoicePlayer {
   }
 
   /**
-   * The first call must happen inside a tap (the "Başla" button), so browsers allow audio.
-   * say() starts playback synchronously before its first await for that reason.
-   *
    * Speaks one clip and resolves when it has finished (or was stopped).
    * Uses the generated mp3 when it matches the current text, otherwise the browser's
    * Turkish voice, otherwise just waits a reading-time pause.
    */
-  async say(id: string, text: string): Promise<void> {
+  async say(id: string): Promise<void> {
+    const clip = getClip(id);
+    const text = clip.text;
     this.stop();
     const controller = new AbortController();
     this.current = controller;
     const { signal } = controller;
 
-    if (this.muted) return wait(readingMs(text), signal);
-    if (clips[id] === hashText(text) && (await this.playFile(clipFile(id), signal))) return;
+    if (this.muted) return wait(readingMs(text) + (clip.pauseAfterMs ?? 0), signal);
+    const spoken =
+      (clips[id] === hashText(speechOf(clip)) && (await this.playFile(clipFile(id), signal))) ||
+      (!signal.aborted && (await this.speakBrowser(text, signal)));
     if (signal.aborted) return;
-    if (await this.speakBrowser(text, signal)) return;
-    return wait(readingMs(text), signal);
+    return wait(spoken ? (clip.pauseAfterMs ?? 0) : readingMs(text) + (clip.pauseAfterMs ?? 0), signal);
+  }
+
+  /** Speaks clips one after another, with `gapMs` of silence after each. */
+  async sayAll(ids: string[], gapMs = 0, signal?: AbortSignal): Promise<void> {
+    for (const id of ids) {
+      if (signal?.aborted) return;
+      await this.say(id);
+      if (gapMs && !signal?.aborted) await new Promise((r) => setTimeout(r, gapMs));
+    }
   }
 
   private playFile(src: string, signal: AbortSignal): Promise<boolean> {

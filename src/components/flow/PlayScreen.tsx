@@ -3,15 +3,24 @@
 import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { SCENE_ORDER } from "@/content/types";
-import { CLOSING_LINE, getScene } from "@/content/scenes";
+import { CLOSING_LINES, CRISIS_NOTE, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
+import {
+  closingClipId,
+  narrationClipId,
+  openingClipId,
+  phraseClipId,
+  waitingClipId,
+} from "@/content/voice";
 import { loadJourney, saveJourney } from "@/lib/journey";
 import { flowReducer, type FlowAction, type FlowState } from "./flowReducer";
 import { SceneImage } from "./SceneImage";
-import { AnswerBox } from "./AnswerBox";
-import { Narration } from "./Narration";
+import { AnswerBox, TextAnswer } from "./AnswerBox";
+import { SpokenLines } from "./SpokenLines";
 import { voice } from "./voicePlayer";
-import { CLOSING_ID, WELCOME_ID, WELCOME_TEXT } from "@/content/voice";
 import "./flow.css";
+
+const OPENING_IDS = OPENING_LINES.map((_, i) => openingClipId(i));
+const CLOSING_IDS = CLOSING_LINES.map((_, i) => closingClipId(i));
 
 // State stays null until the browser has loaded (or created) the journey:
 // sessionStorage and crypto.randomUUID() can't run during prerender.
@@ -31,6 +40,7 @@ export function PlayScreen() {
 
 function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<FlowAction> }) {
   const router = useRouter();
+  const [opening, setOpening] = useState(false);
 
   useEffect(() => {
     saveJourney(state.journey);
@@ -41,26 +51,32 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
   }, [state.phase, router]);
 
   useGeneration(state, dispatch);
-  const [welcoming, setWelcoming] = useState(false);
 
   const sceneId = SCENE_ORDER[Math.min(state.index, SCENE_ORDER.length - 1)];
   const scene = getScene(sceneId);
   const userImage = state.journey.images[sceneId];
-  const isLast = state.index === SCENE_ORDER.length - 1;
 
-  const imageSrc =
-    state.phase === "reveal" && userImage ? userImage : scene.baseImage;
+  // While generating a correction, keep showing the first image.
+  const showUserImage =
+    userImage && (state.phase === "reveal" || state.phase === "revising" || state.phase === "closing" || state.revising);
+  const imageSrc = showUserImage ? userImage : scene.baseImage;
 
+  // What the guide says on entering each phase.
   useEffect(() => {
-    if (state.phase === "reveal" && isLast) void voice.say(CLOSING_ID, CLOSING_LINE);
-    if (state.phase === "generating" || state.phase === "done") voice.stop();
-  }, [state.phase, isLast]);
+    if (state.phase === "generating") {
+      void voice.sayAll(state.revising ? [phraseClipId("ok")] : [phraseClipId("ok"), waitingClipId(sceneId)]);
+    } else if (state.phase === "reveal" && !state.revised) {
+      void voice.say(phraseClipId("revise"));
+    } else if (state.phase === "revising" || state.phase === "done") {
+      voice.stop();
+    }
+  }, [state.phase, state.revising, state.revised, sceneId]);
 
-  const begin = () => {
-    setWelcoming(true);
-    // Called inside the tap, so the browser allows audio from here on.
-    voice.say(WELCOME_ID, WELCOME_TEXT).then(() => dispatch({ type: "BEGIN" }));
-  };
+  // Scenes after the first start with the guide's "put the last image aside" line.
+  const narrationIds = [
+    ...(state.index > 0 ? [phraseClipId("nextScene")] : []),
+    ...scene.narration.split("\n").map((_, i) => narrationClipId(sceneId, i)),
+  ];
 
   return (
     <Frame>
@@ -68,37 +84,33 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
 
       <SoundToggle />
       <div className="relative z-10 flex h-full flex-col px-6 pb-8 pt-6 sm:px-12 sm:pb-14 lg:px-20 lg:pb-20">
-        {state.phase !== "intro" && <Progress index={state.index} />}
+        {state.phase !== "intro" && state.phase !== "closing" && <Progress index={state.index} />}
 
         <div className="mt-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-2xl">
-          {state.phase === "intro" && welcoming && (
-            <div className="flex flex-col gap-6" onClick={() => voice.stop()}>
-              <p className="font-serif text-2xl leading-snug text-white animate-fade-in sm:text-4xl">
-                {WELCOME_TEXT}
-              </p>
-              <p className="text-xs text-white/60">Geçmek için dokun</p>
-            </div>
-          )}
-
-          {state.phase === "intro" && !welcoming && (
-            <div className="flex flex-col gap-6 animate-fade-in">
-              <p className="font-serif text-3xl leading-tight text-white sm:text-5xl">Küp</p>
-              <p className="font-serif text-lg leading-relaxed text-white/90 sm:text-2xl">
-                Bu küçük bir kendini keşfetme araştırması.
-                <br />
-                Düşünme. Aklına ilk gelen görüntüyü yaz.
-              </p>
-              <PrimaryButton onClick={begin}>Başla</PrimaryButton>
-            </div>
-          )}
+          {state.phase === "intro" &&
+            (opening ? (
+              <SpokenLines
+                clipIds={OPENING_IDS}
+                buttonLabel="Başlayalım"
+                onDone={() => dispatch({ type: "BEGIN" })}
+              />
+            ) : (
+              <Consent
+                onStart={() => {
+                  // Inside the tap, so browsers allow audio from here on.
+                  voice.unlock(OPENING_IDS[0]);
+                  setOpening(true);
+                }}
+              />
+            ))}
 
           {state.phase === "narration" && (
             <>
               <SceneTitle>{scene.title}</SceneTitle>
-              <Narration
+              <SpokenLines
                 key={sceneId}
-                sceneId={sceneId}
-                text={scene.narration}
+                clipIds={narrationIds}
+                buttonLabel="Devam"
                 onDone={() => dispatch({ type: "NARRATION_DONE" })}
               />
             </>
@@ -107,26 +119,19 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
           {state.phase === "writing" && (
             <>
               <SceneTitle>{scene.title}</SceneTitle>
-              <AnswerBox
-                key={sceneId}
-                sceneId={sceneId}
-                questions={scene.questions}
-                onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
-              />
+              <AnswerBox key={sceneId} scene={scene} onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })} />
             </>
           )}
 
           {state.phase === "generating" && (
-            <p className="text-center font-serif text-xl text-white animate-fade-in">
-              Dünyan şekilleniyor…
+            <p className="font-serif text-xl leading-snug text-white animate-fade-in sm:text-3xl">
+              {state.revising ? PHRASES.ok : scene.waiting}
             </p>
           )}
 
           {state.phase === "failed" && (
-            <div className="flex flex-col items-center gap-4 text-center animate-fade-in">
-              <p className="font-serif text-lg text-white">
-                Görüntün şu an oluşamadı.
-              </p>
+            <div className="flex flex-col gap-4 animate-fade-in">
+              <p className="font-serif text-lg text-white">Görüntün şu an oluşamadı.</p>
               <PrimaryButton onClick={() => dispatch({ type: "RETRY" })}>Tekrar dene</PrimaryButton>
             </div>
           )}
@@ -134,17 +139,69 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
           {state.phase === "reveal" && (
             <div className="flex flex-col gap-5 animate-fade-in">
               <SceneTitle>{scene.title}</SceneTitle>
-              {isLast && (
-                <p className="font-serif text-xl text-white">{CLOSING_LINE}</p>
-              )}
-              <PrimaryButton onClick={() => dispatch({ type: "NEXT" })}>
-                {isLast ? "Bitir" : "Devam"}
-              </PrimaryButton>
+              {!state.revised && <p className="font-serif text-xl text-white sm:text-2xl">{PHRASES.revise}</p>}
+              <div className="flex flex-wrap gap-3">
+                <PrimaryButton onClick={() => dispatch({ type: "NEXT" })}>Devam</PrimaryButton>
+                {!state.revised && (
+                  <SecondaryButton onClick={() => dispatch({ type: "REVISE" })}>Bir şeyi değiştir</SecondaryButton>
+                )}
+              </div>
             </div>
+          )}
+
+          {state.phase === "revising" && (
+            <div className="flex flex-col gap-4 animate-fade-in">
+              <SceneTitle>{scene.title}</SceneTitle>
+              <p className="font-serif text-xl text-white sm:text-2xl">Değiştirmek istediğin tek şey ne?</p>
+              <TextAnswer
+                placeholder="Örneğin: ışık biraz daha sarı olsun"
+                submitLabel="Değiştir"
+                onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
+                onCancel={() => dispatch({ type: "CANCEL_REVISE" })}
+              />
+            </div>
+          )}
+
+          {state.phase === "closing" && (
+            <SpokenLines clipIds={CLOSING_IDS} buttonLabel="Sonuçları gör" onDone={() => dispatch({ type: "FINISH" })} />
           )}
         </div>
       </div>
     </Frame>
+  );
+}
+
+/** Script 2.1: what the person must know and confirm before starting. */
+function Consent({ onStart }: { onStart: () => void }) {
+  const [adult, setAdult] = useState(false);
+  return (
+    <div className="flex flex-col gap-5 animate-fade-in">
+      <p className="font-serif text-3xl leading-tight text-white sm:text-5xl">Küp</p>
+      <p className="font-serif text-lg leading-relaxed text-white/90 sm:text-2xl">
+        Sesli bir rehber eşliğinde dokuz sahnelik bir hayal yolculuğu. {SAFETY_NOTE}
+      </p>
+      <ul className="flex flex-col gap-1.5 text-sm text-white/75">
+        <li>{CRISIS_NOTE}</li>
+        <li>Cevapların yalnızca bu cihazda, bu oturum boyunca tutulur. Görsel üretmek için yapay zekâ servisine gönderilir.</li>
+        <li>Sesli rehber için sesin açık olsun; kulaklık iyi gelir.</li>
+      </ul>
+      <label className="flex cursor-pointer items-center gap-3 text-sm text-white">
+        <input
+          type="checkbox"
+          checked={adult}
+          onChange={(e) => setAdult(e.target.checked)}
+          className="h-5 w-5 accent-white"
+        />
+        18 yaşından büyüğüm.
+      </label>
+      <button
+        onClick={onStart}
+        disabled={!adult}
+        className="self-start rounded-full bg-white px-6 py-3 text-sm font-medium text-[#1d1726] transition active:scale-95 disabled:opacity-40"
+      >
+        Başla
+      </button>
+    </div>
   );
 }
 
@@ -165,7 +222,8 @@ function useGeneration(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
         sessionId: journey.sessionId,
         sceneId,
         answer: journey.answers[sceneId],
-        previousImageUrl: previousId ? journey.images[previousId] : undefined,
+        // A correction edits this scene's own image; otherwise build on the previous scene.
+        previousImageUrl: state.revising ? journey.images[sceneId] : previousId ? journey.images[previousId] : undefined,
       }),
     })
       .then(async (res) => {
@@ -231,6 +289,17 @@ function Progress({ index }: { index: number }) {
 function SceneTitle({ children }: { children: React.ReactNode }) {
   return (
     <p className="text-xs uppercase tracking-[0.3em] text-white/70">{children}</p>
+  );
+}
+
+function SecondaryButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="self-start rounded-full border border-white/50 bg-black/20 px-6 py-3 text-sm text-white backdrop-blur-md transition active:scale-95"
+    >
+      {children}
+    </button>
   );
 }
 
