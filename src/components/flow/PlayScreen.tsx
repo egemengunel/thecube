@@ -16,6 +16,7 @@ import {
   waitingClipId,
 } from "@/content/voice";
 import { loadFlow, loadJourney, saveFlow, saveJourney } from "@/lib/journey";
+import { getAnalysis } from "@/components/result/analysisApi";
 import {
   HINT_FOLLOW_UP,
   flowReducer,
@@ -122,6 +123,13 @@ function Play({
   useEffect(() => {
     if (state.phase === "crisis") voice.stop();
   }, [state.phase]);
+
+  // The reading takes ~30 s: start it while the closing is spoken (all answers are final now),
+  // so /result doesn't wait. getAnalysis caches it and never asks twice; /result retries on failure.
+  useEffect(() => {
+    if (state.phase === "closing" && !state.journey.stopped) getAnalysis(state.journey).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.phase, state.journey.stopped]);
 
   const sceneId = SCENE_ORDER[Math.min(state.index, SCENE_ORDER.length - 1)];
   const scene = getScene(sceneId);

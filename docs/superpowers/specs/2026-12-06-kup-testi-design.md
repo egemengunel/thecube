@@ -3,7 +3,7 @@
 > **Update (Dev A, 2026-12-06): the therapist's Görev 1 script is now the source for the flow.** See [../../content/gorev-1-rehber-senaryosu.md](../../content/gorev-1-rehber-senaryosu.md).
 > - **9 scenes:** a separate `exit` scene was added after `room`. `SceneId` and `SCENE_ORDER` in `src/content/types.ts` are the source of truth.
 > - `Scene` gained `hint` (sensory scaffold) and `waiting` (line spoken while the image generates). `imageInstruction` now holds the therapist's English prompt template per scene, with `{placeholders}` and defaults.
-> - `STYLE_PROMPT` and `IMAGE_SAFETY_RULES` are exported from `src/content/scenes.ts` for Dev C (figure is always a faceless clothed silhouette seen from behind, no other people, no nudity, no injury, no text).
+> - Image style and safety rules: `src/lib/ai/style.ts` (Dev C). Team decision: no person in any image, every image is first-person; realistic style from the art director's photos. (Replaced `STYLE_PROMPT` / `IMAGE_SAFETY_RULES`, which described a silhouette.)
 > - **One correction per scene:** `/api/scene` is called again with the same contract; `answer` = the original answer + `\nDüzeltme: …`, and `previousImageUrl` = this scene's own image.
 > - The guide **never names the object** ("küp"); the scene is called "Cisim". The person's own word for the shape goes into the image.
 > - 18+ confirmation and the safety/crisis note are on the first screen of `/play`.

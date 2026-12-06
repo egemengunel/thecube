@@ -6,13 +6,7 @@
 // never its qualities. It never names the object (no "küp").
 import type { Scene, SceneId } from "./types";
 
-/** Section 3.1: prepended to every scene's image prompt (Dev C). */
-export const STYLE_PROMPT =
-  "surreal minimalist dreamscape, soft painterly illustration, muted pastel palette, gentle film grain, quiet and contemplative mood, vertical 9:16, no text, a faceless neutral human silhouette seen from behind, plain clothing";
-
-/** Section 2.3: rules every generated image must follow (Dev C). */
-export const IMAGE_SAFETY_RULES =
-  "Only one person: the faceless, clothed, neutral silhouette seen from behind. No other people even if mentioned. No nudity. No injury, violence or blood. No text.";
+// Image style and safety rules live in src/lib/ai/style.ts (Dev C; no person in any image).
 
 export const scenes: Scene[] = [
   {
