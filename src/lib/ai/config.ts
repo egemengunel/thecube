@@ -40,11 +40,6 @@ export function readConfig(env: Env = process.env) {
     // claude-sonnet-5.5 needs reasoning mode on this endpoint.
     turnModel: env.LLM_MODEL || "anthropic/claude-haiku-4.5",
     analysisModel: env.ANALYSIS_MODEL || env.LLM_MODEL || "anthropic/claude-sonnet-4.5",
-    // Comma-separated public URLs (fal storage) of the figure reference image(s).
-    figureRefs: (env.FIGURE_REFERENCE_URLS ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s.startsWith("https://")),
     dailyImageCap: intFrom(env.DAILY_IMAGE_CAP, 300),
   };
 }

@@ -1,6 +1,8 @@
 // Script 8.1 step 3: an LLM pulls only this scene's details out of the person's words.
 // It never adds anything the person didn't say and never interprets feelings.
+import { createHash } from "node:crypto";
 import type { SceneId } from "@/content/types";
+import { Deduper } from "./dedupe";
 import { readConfig } from "./config";
 import { getCard } from "./scene-cards";
 import { normaliseExtraction, type Extraction } from "./fields";
@@ -18,7 +20,8 @@ Rules for fields:
   - "en": a short, concrete English visual phrase faithful to "tr", ready to drop into an image prompt. null if "tr" is null.
 - Later statements override earlier ones. A line starting with "Düzeltme:" is the person's correction and overrides earlier details.
 - Keep the person's own word for shapes and objects. Do not assume a cube.
-- Image safety for "en": no nudity or sexual content (the figure is always clothed), no gore, injury, blood or violence, no real or famous people, no other people at all, no text, logos or brands. If a detail is unsafe, turn it into a neutral safe visual (e.g. "dark heavy clouds") or null.
+- The image shows no person: it is what the person sees from their own eyes. When a key asks for an "-ing phrase", write it so it completes "seen by someone …" (e.g. "walking toward it").
+- Image safety for "en": no nudity or sexual content, no gore, injury, blood or violence, no real or famous people, no other people at all, no text, logos or brands. If a detail is unsafe, turn it into a neutral safe visual (e.g. "dark heavy clouds") or null.
 
 "emotion": the person's own Turkish words about how they felt in this scene, copied verbatim; null if they didn't say. Never interpret.
 
@@ -36,7 +39,17 @@ export function extractPrompt(sceneId: SceneId, transcript: string): string {
   return `Scene: ${sceneId}\nKeys:\n${keys}\n\n<transcript>\n${transcript}\n</transcript>`;
 }
 
-export async function extract(sceneId: SceneId, transcript: string, signal?: AbortSignal, timeoutMs = 30_000): Promise<Extraction> {
+// The same scene text is read by /api/turn (last answer), /api/scene and /api/analysis: the
+// result is reused, so the reading at the end mostly skips this step (when the routes share a
+// server instance, always in dev). Failures are not cached.
+const cache = new Deduper<Extraction>();
+
+export function extract(sceneId: SceneId, transcript: string, signal?: AbortSignal, timeoutMs = 30_000): Promise<Extraction> {
+  const key = createHash("sha256").update(JSON.stringify([sceneId, transcript.trim()])).digest("hex");
+  return cache.run(key, signal, (jobSignal) => runExtract(sceneId, transcript, jobSignal, timeoutMs));
+}
+
+async function runExtract(sceneId: SceneId, transcript: string, signal: AbortSignal, timeoutMs: number): Promise<Extraction> {
   const card = getCard(sceneId);
   const text = await complete({
     model: readConfig().turnModel,
