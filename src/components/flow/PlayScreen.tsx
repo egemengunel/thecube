@@ -18,6 +18,8 @@ import {
 import { loadFlow, loadJourney, saveFlow, saveJourney } from "@/lib/journey";
 import { getAnalysis } from "@/components/result/analysisApi";
 import { clips } from "@/lib/clips";
+import { isGeneratedImageUrl } from "@/lib/validate";
+import { SceneClip } from "./SceneClip";
 import {
   HINT_FOLLOW_UP,
   flowReducer,
@@ -136,6 +138,14 @@ function Play({
     userImage && (state.phase === "reveal" || state.phase === "revising" || state.phase === "closing" || state.revising);
   const imageSrc = showUserImage ? userImage : scene.baseImage;
 
+  // Ask for the scene's clip as soon as its image is shown (again after a correction): it plays
+  // over the image here when it arrives, and on /result with the others.
+  const clipImage = state.phase === "reveal" && isGeneratedImageUrl(userImage) ? userImage : null;
+  useEffect(() => {
+    if (clipImage) void clips.request(state.journey, sceneId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipImage, sceneId]);
+
   // What the guide says on entering each phase. Leaving the phase silences it.
   useEffect(() => {
     if (silent) return;
@@ -168,6 +178,7 @@ function Play({
   return (
     <Frame>
       <SceneImage src={imageSrc} alt={scene.title} pulsing={state.phase === "generating"} />
+      {clipImage && <SceneClip key={clipImage} sessionId={state.journey.sessionId} sceneId={sceneId} image={clipImage} />}
 
       <SoundToggle />
       {canStop && !paused && !needsTap && (
@@ -319,7 +330,7 @@ function Play({
               <div className="flex flex-wrap gap-3">
                 <PrimaryButton
                   onClick={() => {
-                    // The image is final now: its clip renders while the person walks on.
+                    // Already asked for on reveal; a no-op unless that request was skipped.
                     void clips.request(state.journey, sceneId);
                     dispatch({ type: "NEXT" });
                   }}

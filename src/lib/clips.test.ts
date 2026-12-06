@@ -54,3 +54,36 @@ describe("clip store", () => {
     expect(store.pending(journey.sessionId, "exit")).toBeUndefined();
   });
 });
+
+describe("clip store: corrections", () => {
+  const base = withImage(withAnswer(withImage(withAnswer(newJourney(), "room", "oda"), "room", FAL(1)), "exit", "kapı"), "exit", FAL(2));
+  const corrected = withImage(base, "exit", FAL(3));
+
+  it("a corrected image gets its own clip; the latest one is what /result plays", async () => {
+    let n = 0;
+    const fetchFn = vi.fn(() => ok({ videoUrl: `https://v3.fal.media/exit-${++n}.mp4` }));
+    const store = createClipStore({ fetchFn, storage: memoryStorage() });
+    await store.request(base, "exit");
+    await store.request(corrected, "exit");
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(store.clipFor(base.sessionId, "exit", FAL(3))).toBe("https://v3.fal.media/exit-2.mp4");
+    expect(store.clipFor(base.sessionId, "exit", FAL(2))).toBeUndefined();
+    expect(store.load(base.sessionId).exit).toBe("https://v3.fal.media/exit-2.mp4");
+  });
+
+  it("an older clip finishing late doesn't replace the corrected one", async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const fetchFn = vi.fn((_: unknown, init?: RequestInit) =>
+      JSON.parse(init!.body as string).toImageUrl === FAL(2)
+        ? slow.then(() => new Response(JSON.stringify({ videoUrl: "old.mp4" }), { status: 200 }))
+        : ok({ videoUrl: "new.mp4" }),
+    );
+    const store = createClipStore({ fetchFn: fetchFn as unknown as typeof fetch, storage: memoryStorage() });
+    const first = store.request(base, "exit");
+    await store.request(corrected, "exit");
+    release();
+    await first;
+    expect(store.load(base.sessionId).exit).toBe("new.mp4");
+  });
+});
