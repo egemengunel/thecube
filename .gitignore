@@ -7,3 +7,12 @@ dist/
 .next/
 .superpowers/
 .claude/settings.local.json
+
+# next
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel
