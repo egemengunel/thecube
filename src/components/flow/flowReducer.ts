@@ -92,9 +92,9 @@ const freshScene = {
 
 const toGenerating = (s: FlowState): FlowState => ({ ...s, phase: "generating", failures: 0, attempt: s.attempt + 1 });
 const toChecking = (s: FlowState, journey: Journey): FlowState => ({ ...s, journey, phase: "checking", turn: s.turn + 1 });
-const stopped = (s: FlowState, phase: "closing" | "crisis"): FlowState => ({
+const stopped = (s: FlowState, phase: "closing" | "crisis", distress?: "risk"): FlowState => ({
   ...s,
-  journey: { ...s.journey, stopped: true },
+  journey: { ...s.journey, stopped: true, ...(distress ? { distress } : {}) },
   phase,
   revising: false,
 });
@@ -187,8 +187,9 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
 
     case "TURN_RESULT": {
       if (s.phase !== "checking") return s;
-      if (a.distress === "risk") return stopped(s, "crisis");
-      if (a.distress === "intense") return stopped(s, "closing");
+      if (a.distress === "risk") return stopped(s, "crisis", "risk");
+      // Team decision (demo): only risk stops the walk. Fear, panic or a bad feeling is part of
+      // the imagery (the storm is meant to be intense); the reading softens itself when needed.
       // Script 1.3: a very short answer gets the scene's sensory hint instead of a follow-up.
       if (a.short && !s.hinted && s.asked.length === 0) {
         return { ...s, phase: "followup", hinted: true, followUp: { id: HINT_FOLLOW_UP, text: getScene(sceneIdAt(s.index)).hint } };
@@ -204,7 +205,7 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       return s.phase === "checking" ? toGenerating(s) : s;
 
     case "DISTRESS_RISK":
-      return ["intro", "closing", "crisis", "done"].includes(s.phase) ? s : stopped(s, "crisis");
+      return ["intro", "closing", "crisis", "done"].includes(s.phase) ? s : stopped(s, "crisis", "risk");
 
     case "IMAGE_READY":
       if (s.phase !== "generating") return s;

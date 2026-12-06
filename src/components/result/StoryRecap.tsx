@@ -39,7 +39,8 @@ export function StoryRecap({ journey }: { journey: Journey }) {
       <p className="mt-1 px-6 text-sm text-dusk-600">Sağa kaydır, sahneleri tek tek gör.</p>
 
       <div className="hide-scrollbar mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-4">
-        {SCENE_ORDER.map((id, i) => {
+        {/* A stopped journey shows only the scenes the person reached. */}
+        {SCENE_ORDER.filter((id) => !journey.stopped || journey.answers[id] || journey.images[id]).map((id, i) => {
           const title = getScene(id).title;
           const image = journey.images[id];
           const answer = journey.answers[id];

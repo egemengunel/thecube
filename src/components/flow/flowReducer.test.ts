@@ -228,6 +228,7 @@ describe("flowReducer", () => {
       const s = run(answered(), turn({ distress: "risk", followUp: { id: "room.light", text: "Odada ışık nasıl?" } }));
       expect(s.phase).toBe("crisis");
       expect(s.journey.stopped).toBe(true);
+      expect(s.journey.distress).toBe("risk");
       expect(run(s, { type: "FINISH" }).phase).toBe("done");
       expect(initFlow(s.journey, snapshotOf(s)).phase).toBe("crisis");
     });
@@ -238,10 +239,10 @@ describe("flowReducer", () => {
       expect(s.journey.stopped).toBe(true);
     });
 
-    it("intense distress goes to the grounding close", () => {
-      const s = run(answered(), turn({ distress: "intense" }));
-      expect(s.phase).toBe("closing");
-      expect(s.journey.stopped).toBe(true);
+    it("intense distress doesn't stop the walk (demo: only risk does)", () => {
+      const s = run(answered("biraz panik oldum"), turn({ distress: "intense" }));
+      expect(s.phase).toBe("generating");
+      expect(s.journey.stopped).toBeFalsy();
     });
 
     it("mild distress keeps going (the screen offers a break)", () => {

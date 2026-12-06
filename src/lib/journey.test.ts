@@ -77,6 +77,15 @@ describe("journey", () => {
   });
 });
 
+describe("distress marker", () => {
+  it("survives a save and load", () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } as unknown as Storage;
+    saveJourney({ ...newJourney(), stopped: true, distress: "risk" }, storage);
+    expect(loadJourney(storage)?.distress).toBe("risk");
+  });
+});
+
 describe("ownWords", () => {
   it("keeps only what the person wrote", () => {
     expect(ownWords("beyaz bir oda\nSoru: Odada ışık nasıl?\nCevap: loş\nDüzeltme: sarı olsun")).toBe("beyaz bir oda loş sarı olsun");

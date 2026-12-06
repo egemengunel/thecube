@@ -35,6 +35,7 @@ export function loadJourney(storage: Storage | undefined = browserStorage()): Jo
     }
     const j: Journey = { sessionId: v.sessionId, answers: v.answers, images: v.images };
     if (v.stopped === true) j.stopped = true;
+    if (v.distress === "risk") j.distress = "risk";
     return j;
   } catch {
     return null;

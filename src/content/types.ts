@@ -42,6 +42,8 @@ export type Journey = {
   // The person chose to stop early (script 2.2). The result page should then be short and soft,
   // or skipped, and always show support information.
   stopped?: boolean;
+  /** Set when the flow stopped for risk words (script 2.2): no reading, 112 and support. */
+  distress?: "risk";
 };
 
 export const MAX_ANSWER_LENGTH = 2000;
