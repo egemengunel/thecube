@@ -8,6 +8,7 @@ import { loadJourney } from "@/lib/journey";
 import { resultMode } from "@/components/result/resultMode";
 import { DEMO_ENABLED, DEMO_JOURNEY } from "@/components/result/demo";
 import { StoryRecap } from "@/components/result/StoryRecap";
+import { WalkReel } from "@/components/result/WalkReel";
 import { Analysis } from "@/components/result/Analysis";
 import { SupportBox } from "@/components/result/SupportBox";
 import { ClosingNotes } from "@/components/result/ClosingNotes";
@@ -50,6 +51,7 @@ function ResultInner() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-10 py-10">
+      <WalkReel journey={journey!} />
       <StoryRecap journey={journey!} />
       <Analysis journey={journey!} demo={demo} />
       <ClosingNotes />
