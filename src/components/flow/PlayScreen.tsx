@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { SCENE_ORDER } from "@/content/types";
 import { CLOSING_LINE, getScene } from "@/content/scenes";
@@ -9,6 +9,8 @@ import { flowReducer, type FlowAction, type FlowState } from "./flowReducer";
 import { SceneImage } from "./SceneImage";
 import { AnswerBox } from "./AnswerBox";
 import { Narration } from "./Narration";
+import { voice } from "./voicePlayer";
+import { CLOSING_ID, WELCOME_ID, WELCOME_TEXT } from "@/content/voice";
 import "./flow.css";
 
 // State stays null until the browser has loaded (or created) the journey:
@@ -39,6 +41,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
   }, [state.phase, router]);
 
   useGeneration(state, dispatch);
+  const [welcoming, setWelcoming] = useState(false);
 
   const sceneId = SCENE_ORDER[Math.min(state.index, SCENE_ORDER.length - 1)];
   const scene = getScene(sceneId);
@@ -48,15 +51,36 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
   const imageSrc =
     state.phase === "reveal" && userImage ? userImage : scene.baseImage;
 
+  useEffect(() => {
+    if (state.phase === "reveal" && isLast) void voice.say(CLOSING_ID, CLOSING_LINE);
+    if (state.phase === "generating" || state.phase === "done") voice.stop();
+  }, [state.phase, isLast]);
+
+  const begin = () => {
+    setWelcoming(true);
+    // Called inside the tap, so the browser allows audio from here on.
+    voice.say(WELCOME_ID, WELCOME_TEXT).then(() => dispatch({ type: "BEGIN" }));
+  };
+
   return (
     <Frame>
       <SceneImage src={imageSrc} alt={scene.title} pulsing={state.phase === "generating"} />
 
+      <SoundToggle />
       <div className="relative z-10 flex h-full flex-col px-6 pb-8 pt-6 sm:px-12 sm:pb-14 lg:px-20 lg:pb-20">
         {state.phase !== "intro" && <Progress index={state.index} />}
 
         <div className="mt-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-2xl">
-          {state.phase === "intro" && (
+          {state.phase === "intro" && welcoming && (
+            <div className="flex flex-col gap-6" onClick={() => voice.stop()}>
+              <p className="font-serif text-2xl leading-snug text-white animate-fade-in sm:text-4xl">
+                {WELCOME_TEXT}
+              </p>
+              <p className="text-xs text-white/60">Geçmek için dokun</p>
+            </div>
+          )}
+
+          {state.phase === "intro" && !welcoming && (
             <div className="flex flex-col gap-6 animate-fade-in">
               <p className="font-serif text-3xl leading-tight text-white sm:text-5xl">Küp</p>
               <p className="font-serif text-lg leading-relaxed text-white/90 sm:text-2xl">
@@ -64,7 +88,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
                 <br />
                 Düşünme. Aklına ilk gelen görüntüyü yaz.
               </p>
-              <PrimaryButton onClick={() => dispatch({ type: "BEGIN" })}>Başla</PrimaryButton>
+              <PrimaryButton onClick={begin}>Başla</PrimaryButton>
             </div>
           )}
 
@@ -73,6 +97,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
               <SceneTitle>{scene.title}</SceneTitle>
               <Narration
                 key={sceneId}
+                sceneId={sceneId}
                 text={scene.narration}
                 onDone={() => dispatch({ type: "NARRATION_DONE" })}
               />
@@ -84,6 +109,7 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
               <SceneTitle>{scene.title}</SceneTitle>
               <AnswerBox
                 key={sceneId}
+                sceneId={sceneId}
                 questions={scene.questions}
                 onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
               />
@@ -162,6 +188,30 @@ function useGeneration(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
 function Frame({ children }: { children?: React.ReactNode }) {
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black">{children}</main>
+  );
+}
+
+function SoundToggle() {
+  const muted = useSyncExternalStore(
+    (l) => voice.subscribe(l),
+    () => voice.muted,
+    () => false,
+  );
+  return (
+    <button
+      onClick={() => voice.setMuted(!muted)}
+      aria-label={muted ? "Sesi aç" : "Sesi kapat"}
+      className="absolute right-4 top-4 z-20 rounded-full bg-black/30 p-2.5 text-white/80 backdrop-blur-md transition hover:text-white sm:right-8 sm:top-8"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M11 5 6 9H2v6h4l5 4V5z" />
+        {muted ? (
+          <path d="m23 9-6 6M17 9l6 6" />
+        ) : (
+          <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
+        )}
+      </svg>
+    </button>
   );
 }
 

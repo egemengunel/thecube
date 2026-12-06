@@ -1,15 +1,36 @@
 "use client";
 
-import { useState } from "react";
-import { MAX_ANSWER_LENGTH } from "@/content/types";
+import { useEffect, useState } from "react";
+import { MAX_ANSWER_LENGTH, type SceneId } from "@/content/types";
+import { questionClipId } from "@/content/voice";
+import { voice } from "./voicePlayer";
 
 type Props = {
+  sceneId: SceneId;
   questions: string[];
   onSubmit: (answer: string) => void;
 };
 
-export function AnswerBox({ questions, onSubmit }: Props) {
+export function AnswerBox({ sceneId, questions, onSubmit }: Props) {
   const [text, setText] = useState("");
+  const [speaking, setSpeaking] = useState<number | null>(0);
+
+  // Read the questions aloud one after another, highlighting the one being read.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (let i = 0; i < questions.length && !cancelled; i++) {
+        setSpeaking(i);
+        await voice.say(questionClipId(sceneId, i), questions[i]);
+      }
+      if (!cancelled) setSpeaking(null);
+    })();
+    return () => {
+      cancelled = true;
+      voice.stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneId]);
   const length = text.trim().length;
   const valid = length > 0 && length <= MAX_ANSWER_LENGTH;
 
@@ -22,8 +43,13 @@ export function AnswerBox({ questions, onSubmit }: Props) {
       }}
     >
       <ul className="flex flex-col gap-1.5 font-serif text-lg leading-snug text-white/90 sm:text-2xl">
-        {questions.map((q) => (
-          <li key={q}>{q}</li>
+        {questions.map((q, i) => (
+          <li
+            key={q}
+            className={`transition-opacity duration-500 ${speaking === null || speaking === i ? "opacity-100" : "opacity-50"}`}
+          >
+            {q}
+          </li>
         ))}
       </ul>
       <textarea
