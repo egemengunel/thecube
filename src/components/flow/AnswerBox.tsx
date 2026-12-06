@@ -5,6 +5,7 @@ import { MAX_ANSWER_LENGTH, type Scene } from "@/content/types";
 import { PHRASES } from "@/content/scenes";
 import { hintClipId, phraseClipId, questionClipId } from "@/content/voice";
 import { voice } from "./voicePlayer";
+import { MicButton } from "./MicButton";
 
 // A short breath between questions; the flow should keep moving (team feedback).
 const QUESTION_GAP_MS = 1500;
@@ -17,7 +18,9 @@ export function AnswerBox({
   scene,
   onSubmit,
   paused = false,
+  sessionId,
 }: {
+  sessionId?: string;
   scene: Scene;
   onSubmit: (answer: string) => void;
   paused?: boolean;
@@ -73,7 +76,7 @@ export function AnswerBox({
         <p className="font-serif text-base italic text-white/80 animate-fade-in sm:text-lg">{helper}</p>
       )}
 
-      <TextAnswer placeholder="Ne görüyorsun, ne hissediyorsun?" onSubmit={onSubmit} />
+      <TextAnswer placeholder="Ne görüyorsun, ne hissediyorsun?" onSubmit={onSubmit} sessionId={sessionId} />
 
       <div className="flex flex-wrap gap-2">
         <Chip onClick={() => help(scene.hint, hintClipId(scene.id))}>Biraz yardım</Chip>
@@ -95,7 +98,10 @@ export function TextAnswer({
   onSubmit,
   onCancel,
   maxLength = MAX_ANSWER_LENGTH,
+  sessionId,
 }: {
+  /** With a session, a mic button lets the person speak the answer. */
+  sessionId?: string;
   placeholder: string;
   submitLabel?: string;
   onSubmit: (answer: string) => void;
@@ -123,6 +129,9 @@ export function TextAnswer({
         placeholder={placeholder}
         className="w-full resize-none rounded-2xl border border-white/20 bg-black/40 p-4 text-base text-white placeholder:text-white/50 backdrop-blur-md focus:border-white/60 focus:outline-none sm:text-lg"
       />
+      {sessionId && (
+        <MicButton sessionId={sessionId} onText={(t) => setText((cur) => (cur.trim() ? `${cur.trim()} ${t}` : t))} />
+      )}
       <div className="flex items-center justify-between gap-3">
         <span className={`text-xs ${length > maxLength ? "text-red-300" : "text-white/60"}`}>
           {length}/{maxLength}

@@ -17,6 +17,7 @@ import {
 } from "@/content/voice";
 import { loadFlow, loadJourney, saveFlow, saveJourney } from "@/lib/journey";
 import { getAnalysis } from "@/components/result/analysisApi";
+import { clips } from "@/lib/clips";
 import {
   HINT_FOLLOW_UP,
   flowReducer,
@@ -262,6 +263,7 @@ function Play({
               <AnswerBox
                 key={sceneId}
                 scene={scene}
+                sessionId={state.journey.sessionId}
                 paused={paused}
                 onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
               />
@@ -280,6 +282,7 @@ function Play({
               <p className="font-serif text-xl leading-snug text-white sm:text-3xl">{state.followUp.text}</p>
               <TextAnswer
                 placeholder="Aklına ilk gelen…"
+                sessionId={state.journey.sessionId}
                 maxLength={Math.max(1, roomFor(state.followUp.text))}
                 onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
               />
@@ -314,7 +317,15 @@ function Play({
               <SceneTitle>{scene.title}</SceneTitle>
               {canRevise && <p className="font-serif text-xl text-white sm:text-2xl">{PHRASES.revise}</p>}
               <div className="flex flex-wrap gap-3">
-                <PrimaryButton onClick={() => dispatch({ type: "NEXT" })}>Devam</PrimaryButton>
+                <PrimaryButton
+                  onClick={() => {
+                    // The image is final now: its clip renders while the person walks on.
+                    void clips.request(state.journey, sceneId);
+                    dispatch({ type: "NEXT" });
+                  }}
+                >
+                  Devam
+                </PrimaryButton>
                 {canRevise && (
                   <SecondaryButton onClick={() => dispatch({ type: "REVISE" })}>Bir şeyi değiştir</SecondaryButton>
                 )}
@@ -328,6 +339,7 @@ function Play({
               <p className="font-serif text-xl text-white sm:text-2xl">Değiştirmek istediğin tek şey ne?</p>
               <TextAnswer
                 placeholder="Örneğin: ışık biraz daha sarı olsun"
+                sessionId={state.journey.sessionId}
                 submitLabel="Değiştir"
                 maxLength={Math.max(0, correctionRoom)}
                 onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
