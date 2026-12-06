@@ -1,5 +1,7 @@
 # The Cube (Küp Testi) — Project Brief
 
+> **Decisions changed on 2026-12-06:** free-text answers, one AI image per scene, a therapist AI agent at the end. The current design is [superpowers/specs/2026-12-06-kup-testi-design.md](superpowers/specs/2026-12-06-kup-testi-design.md); where this brief disagrees, the design wins.
+
 Distilled from the therapist session notes in [content/kup-testi-oturum-gecmisi.md](content/kup-testi-oturum-gecmisi.md). That file is the **content source of truth** (Turkish narration + interpretations). This file is the engineering summary.
 
 ## What it is
@@ -58,7 +60,7 @@ Each answer option maps 1:1 to an interpretation snippet already written in sect
 - Hour 3–5: write and test the **result-image prompt template** with placeholders (`{cube_material}`, `{horse_color}`, …). Try 10–15 answer combinations, note which words work. Hand the template to Dev C.
 - Owns the exploration budget: **max ~$25** of the $100 in the playground; the rest is reserved for real users.
 
-**Person 5: content + experience (spreadsheet + phone)**
+**Person 5: content + experience (spreadsheet + phone). This is the team's therapist**, so they own and sign off on all readings and sensitive wording.
 - Hour 0–2: turn the therapist notes into the **content sheet**: one row per option → `scene | question | option label (TR) | interpretation (TR) | image keyword (EN)`. Dev A imports it. Check sensitive wording (waterfall) with the therapist.
 - Hour 2–4: write the remaining copy: landing page, "not a scientific test" note, loading texts, share text, closing professional-help note.
 - Hour 4–6: **playtesting** on real phones with people outside the team, list of bugs/confusions. Prepare the demo + launch reel (the original Instagram concept now points to the app).
