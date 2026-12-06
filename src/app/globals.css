@@ -9,6 +9,7 @@
   --dusk-400: #b98fa6;
   --dusk-500: #8f7397;
   --dusk-600: #6a5880;
+  --dusk-700: #4f4166;
   --dusk-800: #34294a;
   --dusk-900: #231b36;
   --sand: #e8c9a0;
@@ -24,6 +25,7 @@
   --color-dusk-400: var(--dusk-400);
   --color-dusk-500: var(--dusk-500);
   --color-dusk-600: var(--dusk-600);
+  --color-dusk-700: var(--dusk-700);
   --color-dusk-800: var(--dusk-800);
   --color-dusk-900: var(--dusk-900);
   --color-sand: var(--sand);

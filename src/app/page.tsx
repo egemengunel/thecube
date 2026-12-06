@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SAFETY_NOTE } from "@/content/scenes";
 
 export default function Landing() {
   return (
@@ -11,15 +12,14 @@ export default function Landing() {
         1995&apos;te çıkan bir kitabın hayal oyunu.
       </p>
 
+      {/* TODO(therapist): landing copy is ours, not from the content file. */}
       <p className="mt-8 text-[15px] leading-relaxed text-dusk-800/90">
-        Bir çölde yürüyeceksin. Gördüklerini kendi sözlerinle anlatacaksın, yapay zekâ da
-        hayalini sahne sahne çizecek. Sonunda, anlattıklarına dair kısa ve yumuşak bir yansıma
-        okuyacaksın.
+        Sesli bir rehber eşliğinde dokuz sahnelik bir hayal yolculuğu. Gördüklerini kendi
+        sözlerinle anlatacaksın, hayalin sahne sahne çizilecek.
       </p>
 
       <div className="mt-8 rounded-2xl border border-dusk-200 bg-white/50 px-5 py-4 text-sm leading-relaxed text-dusk-800">
-        <strong className="font-semibold">Bu bilimsel bir test değil.</strong> Kendine bakmak
-        için bir hayal oyunu; cevapların doğru ya da yanlış olmaz.
+        {SAFETY_NOTE}
       </div>
 
       <Link
@@ -30,9 +30,6 @@ export default function Landing() {
       </Link>
       <p className="mt-3 text-xs text-dusk-500">Yaklaşık 10 dakika sürer</p>
 
-      <p className="mt-12 text-xs leading-relaxed text-dusk-500">
-        Rivayete göre Doğu Avrupa kahvehanelerinde oynanan bir oyundan esinlenildi.
-      </p>
     </main>
   );
 }
