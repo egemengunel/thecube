@@ -61,6 +61,10 @@ export function AnswerBox({ scene, onSubmit }: { scene: Scene; onSubmit: (answer
         <Chip onClick={() => help(scene.hint, hintClipId(scene.id))}>Biraz yardım</Chip>
         <Chip onClick={() => help(PHRASES.dontKnow, phraseClipId("dontKnow"))}>Bilmiyorum</Chip>
         <Chip onClick={() => help(PHRASES.cantSee, phraseClipId("cantSee"))}>Göremiyorum</Chip>
+        {scene.id === "storm" && (
+          // Script, scene 8: if it gets too intense, the guide offers to let the storm ease.
+          <Chip onClick={() => help(PHRASES.stormSoften, phraseClipId("stormSoften"))}>Çok yoğun geldi</Chip>
+        )}
       </div>
     </div>
   );

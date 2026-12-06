@@ -97,6 +97,22 @@ describe("flowReducer", () => {
     expect(s.revising).toBe(false);
   });
 
+  it("stopping mid-flow goes to the closing and marks the journey as stopped", () => {
+    const s = run(initFlow(null), { type: "BEGIN" }, { type: "NARRATION_DONE" }, { type: "STOP" });
+    expect(s.phase).toBe("closing");
+    expect(s.journey.stopped).toBe(true);
+    expect(run(s, { type: "FINISH" }).phase).toBe("done");
+  });
+
+  it("can't stop before starting or after the closing", () => {
+    expect(run(initFlow(null), { type: "STOP" }).phase).toBe("intro");
+  });
+
+  it("a stopped journey resumes as done", () => {
+    const j = { ...withAnswer(newJourney(), "room", "x"), stopped: true };
+    expect(initFlow(j).phase).toBe("done");
+  });
+
   it("resumes a saved journey at the next unanswered scene", () => {
     let j = newJourney();
     for (const id of SCENE_ORDER.slice(0, 3)) j = withImage(withAnswer(j, id, "x"), id, "u");

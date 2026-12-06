@@ -32,7 +32,9 @@ export function loadJourney(storage: Storage | undefined = browserStorage()): Jo
     ) {
       return null;
     }
-    return { sessionId: v.sessionId, answers: v.answers, images: v.images };
+    const j: Journey = { sessionId: v.sessionId, answers: v.answers, images: v.images };
+    if (v.stopped === true) j.stopped = true;
+    return j;
   } catch {
     return null;
   }

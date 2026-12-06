@@ -39,6 +39,12 @@ describe("journey", () => {
     expect(loadJourney(s)).toEqual(j);
   });
 
+  it("loadJourney keeps the stopped flag", () => {
+    const s = memoryStorage();
+    saveJourney({ ...newJourney(), stopped: true }, s);
+    expect(loadJourney(s)?.stopped).toBe(true);
+  });
+
   it("loadJourney returns null for missing, broken or wrong-shaped data", () => {
     const s = memoryStorage();
     expect(loadJourney(s)).toBeNull();

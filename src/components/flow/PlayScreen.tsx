@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SCENE_ORDER } from "@/content/types";
 import { CLOSING_LINES, CRISIS_NOTE, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
 import {
+  DISTRESS_CLOSING_ID,
   closingClipId,
   narrationClipId,
   openingClipId,
@@ -41,6 +42,8 @@ export function PlayScreen() {
 function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<FlowAction> }) {
   const router = useRouter();
   const [opening, setOpening] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const canStop = !["intro", "closing", "done"].includes(state.phase);
 
   useEffect(() => {
     saveJourney(state.journey);
@@ -83,10 +86,46 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
       <SceneImage src={imageSrc} alt={scene.title} pulsing={state.phase === "generating"} />
 
       <SoundToggle />
+      {canStop && !paused && (
+        <button
+          onClick={() => {
+            setPaused(true);
+            void voice.say(phraseClipId("pause"));
+          }}
+          className="absolute left-4 top-4 z-20 rounded-full bg-black/30 px-4 py-2 text-xs text-white/85 backdrop-blur-md transition hover:text-white sm:left-8 sm:top-8"
+        >
+          Bir mola
+        </button>
+      )}
       <div className="relative z-10 flex h-full flex-col px-6 pb-8 pt-6 sm:px-12 sm:pb-14 lg:px-20 lg:pb-20">
         {state.phase !== "intro" && state.phase !== "closing" && <Progress index={state.index} />}
 
         <div className="mt-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-2xl">
+          {paused && canStop && (
+            <div className="flex flex-col gap-5 animate-fade-in">
+              <p className="font-serif text-2xl leading-snug text-white sm:text-4xl">{PHRASES.pause}</p>
+              <div className="flex flex-wrap gap-3">
+                <PrimaryButton
+                  onClick={() => {
+                    voice.stop();
+                    setPaused(false);
+                  }}
+                >
+                  Devam edelim
+                </PrimaryButton>
+                <SecondaryButton
+                  onClick={() => {
+                    setPaused(false);
+                    dispatch({ type: "STOP" });
+                  }}
+                >
+                  Burada bitirmek istiyorum
+                </SecondaryButton>
+              </div>
+            </div>
+          )}
+
+          {!(paused && canStop) && <>
           {state.phase === "intro" &&
             (opening ? (
               <SpokenLines
@@ -163,8 +202,13 @@ function Play({ state, dispatch }: { state: FlowState; dispatch: React.Dispatch<
           )}
 
           {state.phase === "closing" && (
-            <SpokenLines clipIds={CLOSING_IDS} buttonLabel="Sonuçları gör" onDone={() => dispatch({ type: "FINISH" })} />
+            <SpokenLines
+              clipIds={state.journey.stopped ? [...CLOSING_IDS.slice(0, 4), DISTRESS_CLOSING_ID] : CLOSING_IDS}
+              buttonLabel={state.journey.stopped ? "Devam" : "Sonuçları gör"}
+              onDone={() => dispatch({ type: "FINISH" })}
+            />
           )}
+          </>}
         </div>
       </div>
     </Frame>

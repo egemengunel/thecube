@@ -39,6 +39,9 @@ export type Journey = {
   sessionId: string;
   answers: Partial<Record<SceneId, string>>; // free text
   images: Partial<Record<SceneId, string>>; // generated image URLs
+  // The person chose to stop early (script 2.2). The result page should then be short and soft,
+  // or skipped, and always show support information.
+  stopped?: boolean;
 };
 
 export const MAX_ANSWER_LENGTH = 1000;

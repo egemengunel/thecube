@@ -7,7 +7,8 @@
 > - **One correction per scene:** `/api/scene` is called again with the same contract; `answer` = the original answer + `\nDüzeltme: …`, and `previousImageUrl` = this scene's own image.
 > - The guide **never names the object** ("küp"); the scene is called "Cisim". The person's own word for the shape goes into the image.
 > - 18+ confirmation and the safety/crisis note are on the first screen of `/play`.
-> - The guide is voiced (MiniMax Speech 2.8 HD on fal, pre-generated clips in `public/audio/`).
+> - The guide is voiced: xAI TTS "eve" on fal (slow delivery), 89 pre-generated clips in `public/audio/`. Listen at `/voices`.
+> - **"Bir mola" (take a break) is available on every step.** If the person ends early, `Journey.stopped = true` and the flow goes through the grounding close with the support line. **Dev B:** on `/result`, when `stopped` is true, show a short, soft page (or none) with support info (112, talking to a professional), per script 2.2.
 
 Date: 2026-12-06 · Status: waiting for team approval
 Supersedes the "Decisions" and "Proposed split" parts of [../../BRIEF.md](../../BRIEF.md). Content source: [../../content/kup-testi-oturum-gecmisi.md](../../content/kup-testi-oturum-gecmisi.md).

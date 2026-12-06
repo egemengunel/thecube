@@ -34,6 +34,7 @@ export type FlowAction =
   | { type: "REVISE" }
   | { type: "CANCEL_REVISE" }
   | { type: "NEXT" }
+  | { type: "STOP" }
   | { type: "FINISH" };
 
 const sceneIdAt = (i: number) => SCENE_ORDER[i];
@@ -44,6 +45,7 @@ export function initFlow(saved: Journey | null): FlowState {
   const base = { journey, failures: 0, attempt: 0, revised: false, revising: false };
   const index = SCENE_ORDER.findIndex((id) => !journey.images[id]);
 
+  if (journey.stopped) return { ...base, index: Math.max(0, index), phase: "done" };
   if (index === -1) return { ...base, index: SCENE_ORDER.length - 1, phase: "done" };
   if (journey.answers[sceneIdAt(index)]) return { ...base, index, phase: "generating", attempt: 1 };
   if (index === 0) return { ...base, index, phase: "intro" };
@@ -113,6 +115,11 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       if (s.phase !== "reveal") return s;
       if (s.index >= SCENE_ORDER.length - 1) return { ...s, phase: "closing" };
       return { ...s, index: s.index + 1, phase: "narration", failures: 0, revised: false, revising: false };
+
+    case "STOP":
+      // Script 2.2: the person can stop at any time; go to the grounding close.
+      if (s.phase === "intro" || s.phase === "closing" || s.phase === "done") return s;
+      return { ...s, journey: { ...s.journey, stopped: true }, phase: "closing", revising: false };
 
     case "FINISH":
       return s.phase === "closing" ? { ...s, phase: "done" } : s;
