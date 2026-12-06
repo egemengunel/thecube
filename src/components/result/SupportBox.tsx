@@ -1,22 +1,17 @@
-// TODO(therapist): final wording comes from the therapist. Placeholder keeps the structure.
+import { CRISIS_NOTE, DISTRESS_CLOSING } from "@/content/scenes";
+
+// CRISIS_NOTE is written for before the game ("…şu an sana uygun değil"); after it we keep only its
+// emergency sentence ("Acil durumda 112'yi ara.").
+const EMERGENCY_LINE = CRISIS_NOTE.slice(CRISIS_NOTE.indexOf("Acil durumda"));
+
+/** Therapist-written copy from the content file (sections 2.1 and 7). */
 export function SupportBox() {
   return (
-    <aside
-      role="note"
-      className="mx-6 rounded-3xl border border-dusk-300 bg-dusk-100 p-6 text-dusk-900"
-    >
-      <h2 className="font-serif text-2xl">Yalnız değilsin</h2>
-      <p className="mt-3 text-[15px] leading-relaxed">
-        Yazdıklarında seni zorlayan bir şeyler olabilir. Bunu biriyle paylaşmak iyi gelebilir;
-        güvendiğin biriyle ya da bir uzmanla konuşmayı düşünebilirsin.
-      </p>
-      <p className="mt-3 text-[15px] leading-relaxed">
-        Kendine zarar verme düşüncen varsa ya da acil bir durumdaysan hemen{" "}
-        <a href="tel:112" className="font-semibold underline">
-          112
-        </a>
-        &apos;yi ara.
-      </p>
+    <aside role="note" className="mx-6 rounded-3xl border border-dusk-300 bg-dusk-100 p-6 text-dusk-900">
+      <p className="font-serif text-xl leading-snug">{DISTRESS_CLOSING}</p>
+      <a href="tel:112" className="mt-4 inline-block text-[15px] font-semibold underline">
+        {EMERGENCY_LINE}
+      </a>
     </aside>
   );
 }

@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Vendored Superpowers skills (not our code).
-    ".claude/**",
   ]),
 ]);
 
