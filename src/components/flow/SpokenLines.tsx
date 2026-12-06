@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { getClip } from "@/content/voice";
 import { voice } from "./voicePlayer";
 
-// A breath between spoken lines, for a slower, meditative rhythm.
-const LINE_GAP_MS = 1200;
+// A short gap between spoken lines.
+const LINE_GAP_MS = 400;
 // After the last line, a short breath before moving on by itself.
-const AUTO_CONTINUE_MS = 1500;
+const AUTO_CONTINUE_MS = 500;
 
 /**
  * Shows and speaks clips line by line; tap to skip to the end, then a button continues.

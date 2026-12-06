@@ -8,7 +8,6 @@ export type Phase =
   | "writing" // questions + free-text box
   | "checking" // waiting for /api/turn after an answer
   | "followup" // the guide asks one follow-up (or the scene's hint after a very short answer)
-  | "confirming" // "Yani …. Böyle mi?" before the image
   | "generating" // waiting for /api/scene
   | "failed" // first failure: offer a retry
   | "reveal" // the user's image is shown
@@ -20,7 +19,7 @@ export type Phase =
 export type FollowUp = { id: string; text: string };
 export type Distress = "none" | "mild" | "intense" | "risk";
 /** What /api/turn answers after each answer (Dev C's contract). */
-export type TurnResult = { followUp: FollowUp | null; confirmation: string | null; short: boolean; distress: Distress };
+export type TurnResult = { followUp: FollowUp | null; short: boolean; distress: Distress };
 
 /** Follow-up id for the scene's hint after a very short answer; never sent to /api/turn. */
 export const HINT_FOLLOW_UP = "hint";
@@ -37,14 +36,12 @@ export type FlowState = {
   followUp: FollowUp | null; // the question being answered in "followup"
   asked: string[]; // follow-up ids asked in this scene (sent to /api/turn)
   hinted: boolean; // the hint for a short answer has been given in this scene
-  confirmation: string | null; // shown in "confirming"
-  confirmed: boolean; // the confirmation was answered: after the next turn, generate
 };
 
 /** What we store next to the journey so a refresh resumes exactly where the person was. */
 export type FlowSnapshot = Pick<
   FlowState,
-  "index" | "phase" | "revised" | "revising" | "followUp" | "asked" | "hinted" | "confirmation" | "confirmed"
+  "index" | "phase" | "revised" | "revising" | "followUp" | "asked" | "hinted"
 > & {
   sessionId: string;
 };
@@ -58,8 +55,6 @@ export const snapshotOf = (s: FlowState): FlowSnapshot => ({
   followUp: s.followUp,
   asked: s.asked,
   hinted: s.hinted,
-  confirmation: s.confirmation,
-  confirmed: s.confirmed,
 });
 
 export type FlowAction =
@@ -69,7 +64,6 @@ export type FlowAction =
   | { type: "SUBMIT"; answer: string }
   | ({ type: "TURN_RESULT" } & TurnResult)
   | { type: "TURN_FAILED" }
-  | { type: "CONFIRM" }
   | { type: "DISTRESS_RISK" }
   | { type: "IMAGE_READY"; url: string }
   | { type: "IMAGE_FAILED" }
@@ -94,8 +88,6 @@ const freshScene = {
   followUp: null,
   asked: [] as string[],
   hinted: false,
-  confirmation: null,
-  confirmed: false,
 };
 
 const toGenerating = (s: FlowState): FlowState => ({ ...s, phase: "generating", failures: 0, attempt: s.attempt + 1 });
@@ -140,8 +132,6 @@ export function initFlow(saved: Journey | null, snapshot?: FlowSnapshot | null):
       followUp: phase === "followup" ? (snapshot.followUp ?? null) : null,
       asked: Array.isArray(snapshot.asked) ? snapshot.asked.filter((x) => typeof x === "string") : [],
       hinted: snapshot.hinted === true,
-      confirmation: phase === "confirming" ? (snapshot.confirmation ?? null) : null,
-      confirmed: snapshot.confirmed === true,
     };
   }
   const index = SCENE_ORDER.findIndex((id) => !journey.images[id]);
@@ -172,12 +162,12 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
         if (text.length > MAX_ANSWER_LENGTH) return s;
         return toChecking(s, withAnswer(s.journey, id, text));
       }
-      if ((s.phase === "followup" && s.followUp) || (s.phase === "confirming" && s.confirmation)) {
-        const question = s.phase === "followup" ? s.followUp!.text : s.confirmation!;
-        const answer = `${s.journey.answers[id] ?? ""}${qa(question, text)}`;
+      if (s.phase === "followup" && s.followUp) {
+        const answer = `${s.journey.answers[id] ?? ""}${qa(s.followUp.text, text)}`;
         if (answer.length > MAX_ANSWER_LENGTH) return s;
-        const next = toChecking(s, withAnswer(s.journey, id, answer));
-        return s.phase === "confirming" ? { ...next, confirmed: true, confirmation: null } : { ...next, followUp: null };
+        // One extra question per scene keeps the walk moving: straight to the image.
+        // /api/scene still stops on risk words.
+        return toGenerating({ ...s, journey: withAnswer(s.journey, id, answer), followUp: null });
       }
       if (s.phase === "revising") {
         const answer = `${s.journey.answers[id] ?? ""}${DUZELTME}${text}`.trim();
@@ -199,24 +189,19 @@ export function flowReducer(s: FlowState, a: FlowAction): FlowState {
       if (s.phase !== "checking") return s;
       if (a.distress === "risk") return stopped(s, "crisis");
       if (a.distress === "intense") return stopped(s, "closing");
-      if (s.confirmed) return toGenerating(s);
-      // Script 1.3: a very short answer first gets the scene's sensory hint, once.
+      // Script 1.3: a very short answer gets the scene's sensory hint instead of a follow-up.
       if (a.short && !s.hinted && s.asked.length === 0) {
         return { ...s, phase: "followup", hinted: true, followUp: { id: HINT_FOLLOW_UP, text: getScene(sceneIdAt(s.index)).hint } };
       }
       if (a.followUp && !s.asked.includes(a.followUp.id)) {
         return { ...s, phase: "followup", followUp: a.followUp, asked: [...s.asked, a.followUp.id] };
       }
-      if (a.confirmation) return { ...s, phase: "confirming", confirmation: a.confirmation };
       return toGenerating(s);
     }
 
     case "TURN_FAILED":
       // No follow-up this time: go on to the image.
       return s.phase === "checking" ? toGenerating(s) : s;
-
-    case "CONFIRM":
-      return s.phase === "confirming" ? toGenerating({ ...s, confirmation: null, confirmed: true }) : s;
 
     case "DISTRESS_RISK":
       return ["intro", "closing", "crisis", "done"].includes(s.phase) ? s : stopped(s, "crisis");
@@ -270,7 +255,6 @@ const PHASES: Phase[] = [
   "writing",
   "checking",
   "followup",
-  "confirming",
   "generating",
   "failed",
   "reveal",
@@ -289,7 +273,6 @@ function validSnapshot(s: FlowSnapshot): boolean {
     typeof s.revised === "boolean" &&
     typeof s.revising === "boolean" &&
     // A follow-up or confirmation can only resume with its question.
-    (s.phase !== "followup" || typeof s.followUp?.text === "string") &&
-    (s.phase !== "confirming" || typeof s.confirmation === "string")
+    (s.phase !== "followup" || typeof s.followUp?.text === "string")
   );
 }

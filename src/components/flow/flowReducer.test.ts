@@ -5,7 +5,7 @@ import { newJourney, withAnswer, withImage } from "@/lib/journey";
 import { flowReducer, initFlow, snapshotOf, type FlowState } from "./flowReducer";
 
 type Action = Parameters<typeof flowReducer>[1];
-const NOTHING_MORE: Action = { type: "TURN_RESULT", followUp: null, confirmation: null, short: false, distress: "none" };
+const NOTHING_MORE: Action = { type: "TURN_RESULT", followUp: null, short: false, distress: "none" };
 const turn = (t: Partial<Extract<Action, { type: "TURN_RESULT" }>>): Action => ({ ...(NOTHING_MORE as object), ...t }) as Action;
 
 function run(s: FlowState, ...actions: Parameters<typeof flowReducer>[1][]) {
@@ -192,36 +192,23 @@ describe("flowReducer", () => {
     const answered = (text = "beyaz bir oda") =>
       run(initFlow(null), { type: "BEGIN" }, { type: "NARRATION_DONE" }, { type: "SUBMIT", answer: text });
 
-    it("asks the follow-up and appends its answer as Soru/Cevap", () => {
+    it("asks one follow-up, appends its answer as Soru/Cevap, then goes straight to the image", () => {
       let s = run(answered(), turn({ followUp: { id: "room.light", text: "Odada ışık nasıl?" } }));
       expect(s.phase).toBe("followup");
       expect(s.followUp?.text).toBe("Odada ışık nasıl?");
       expect(s.asked).toEqual(["room.light"]);
       s = run(s, { type: "SUBMIT", answer: "loş" });
-      expect(s.phase).toBe("checking");
+      expect(s.phase).toBe("generating");
       expect(s.journey.answers.room).toBe("beyaz bir oda\nSoru: Odada ışık nasıl?\nCevap: loş");
-      expect(run(s, NOTHING_MORE).phase).toBe("generating");
     });
 
-    it("bumps the turn counter on every answer so the request runs again", () => {
-      const a = answered();
-      const b = run(a, turn({ followUp: { id: "room.light", text: "Odada ışık nasıl?" } }), { type: "SUBMIT", answer: "loş" });
-      expect(b.turn).toBeGreaterThan(a.turn);
+    it("bumps the turn counter on every first answer so the request runs again", () => {
+      const a = run(initFlow(null), { type: "BEGIN" }, { type: "NARRATION_DONE" });
+      expect(run(a, { type: "SUBMIT", answer: "x" }).turn).toBeGreaterThan(a.turn);
     });
 
-    it("shows the confirmation before the image; yes generates", () => {
-      let s = run(answered(), turn({ confirmation: "Yani beyaz bir oda. Böyle mi?" }));
-      expect(s.phase).toBe("confirming");
-      s = run(s, { type: "CONFIRM" });
-      expect(s.phase).toBe("generating");
-    });
-
-    it("a correction to the confirmation is added, checked once more, then generates without asking again", () => {
-      let s = run(answered(), turn({ confirmation: "Yani beyaz bir oda. Böyle mi?" }), { type: "SUBMIT", answer: "biraz gri" });
-      expect(s.phase).toBe("checking");
-      expect(s.journey.answers.room).toBe("beyaz bir oda\nSoru: Yani beyaz bir oda. Böyle mi?\nCevap: biraz gri");
-      s = run(s, turn({ followUp: { id: "room.size", text: "Oda sana göre ne kadar büyük?" }, confirmation: "Yani gri. Böyle mi?" }));
-      expect(s.phase).toBe("generating");
+    it("never stops for a confirmation step", () => {
+      expect(run(answered(), NOTHING_MORE).phase).toBe("generating");
     });
 
     it("a short first answer gets the scene's hint once, not sent as a follow-up id", () => {
@@ -229,8 +216,8 @@ describe("flowReducer", () => {
       expect(s.phase).toBe("followup");
       expect(s.followUp?.text).toBe(getScene("room").hint);
       expect(s.asked).toEqual([]);
-      s = run(s, { type: "SUBMIT", answer: "boş" }, turn({ short: true, followUp: { id: "room.light", text: "Odada ışık nasıl?" } }));
-      expect(s.followUp?.id).toBe("room.light");
+      s = run(s, { type: "SUBMIT", answer: "boş" });
+      expect(s.phase).toBe("generating");
     });
 
     it("a failed turn moves on to the image", () => {
@@ -275,7 +262,7 @@ describe("flowReducer", () => {
     });
 
     it("the next scene starts with no follow-ups asked", () => {
-      const s = run(answered(), turn({ followUp: { id: "room.light", text: "Odada ışık nasıl?" } }), { type: "SUBMIT", answer: "loş" }, NOTHING_MORE, { type: "IMAGE_READY", url: "u" }, { type: "NEXT" });
+      const s = run(answered(), turn({ followUp: { id: "room.light", text: "Odada ışık nasıl?" } }), { type: "SUBMIT", answer: "loş" }, { type: "IMAGE_READY", url: "u" }, { type: "NEXT" });
       expect(s.asked).toEqual([]);
       expect(s.followUp).toBeNull();
       expect(s.hinted).toBe(false);

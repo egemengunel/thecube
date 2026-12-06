@@ -42,7 +42,7 @@ describe("voice clips", () => {
 
   it("keeps a silence after the breathing line, outside the spoken text", () => {
     const breath = clips.find((c) => c.text === "Birlikte üç nefes alalım…")!;
-    expect(breath.pauseAfterMs).toBe(12000);
+    expect(breath.pauseAfterMs).toBe(3000);
     expect(speechOf(breath)).toBe("Birlikte üç nefes alalım…");
   });
 

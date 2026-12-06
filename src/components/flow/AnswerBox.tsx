@@ -6,8 +6,8 @@ import { PHRASES } from "@/content/scenes";
 import { hintClipId, phraseClipId, questionClipId } from "@/content/voice";
 import { voice } from "./voicePlayer";
 
-// Script 1.2: at least 3–4 s of silence after each question; a little more for a calmer rhythm.
-const QUESTION_GAP_MS = 4500;
+// A short breath between questions; the flow should keep moving (team feedback).
+const QUESTION_GAP_MS = 1500;
 
 /**
  * The scene's questions, read aloud one by one, with a free-text answer.

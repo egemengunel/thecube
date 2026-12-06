@@ -112,13 +112,8 @@ function Play({
   const waitingSpoken = useRef<Promise<unknown>>(Promise.resolve());
   useGeneration(state, dispatch, waitingSpoken);
 
-  // Mild distress (script 2.2): offer a break, once per scene.
-  const breakOffered = useRef(-1);
-  useTurn(state, dispatch, () => {
-    if (breakOffered.current === state.index) return;
-    breakOffered.current = state.index;
-    setPaused(true);
-  });
+  // Mild distress doesn't interrupt the walk (team feedback): "Bir mola" is always there.
+  useTurn(state, dispatch);
 
   useEffect(() => {
     if (state.phase === "crisis") voice.stop();
@@ -294,16 +289,6 @@ function Play({
             </div>
           )}
 
-          {state.phase === "confirming" && state.confirmation && (
-            <Confirmation
-              text={state.confirmation}
-              sceneTitle={scene.title}
-              maxLength={Math.max(1, roomFor(state.confirmation))}
-              onConfirm={() => dispatch({ type: "CONFIRM" })}
-              onCorrect={(answer) => dispatch({ type: "SUBMIT", answer })}
-            />
-          )}
-
           {state.phase === "crisis" && <Crisis onDone={() => dispatch({ type: "FINISH" })} />}
 
           {state.phase === "generating" && (
@@ -400,43 +385,6 @@ function Consent({ onStart }: { onStart: () => void }) {
   );
 }
 
-/** Teyit (script 1.2 rule 5): the person's own words back; they confirm or correct. */
-function Confirmation({
-  text,
-  sceneTitle,
-  maxLength,
-  onConfirm,
-  onCorrect,
-}: {
-  text: string;
-  sceneTitle: string;
-  maxLength: number;
-  onConfirm: () => void;
-  onCorrect: (answer: string) => void;
-}) {
-  const [correcting, setCorrecting] = useState(false);
-  return (
-    <div className="flex flex-col gap-4 animate-fade-in">
-      <SceneTitle>{sceneTitle}</SceneTitle>
-      <p className="font-serif text-xl leading-snug text-white sm:text-3xl">{text}</p>
-      {correcting ? (
-        <TextAnswer
-          placeholder="Nasıl olmalı?"
-          submitLabel="Devam"
-          maxLength={maxLength}
-          onSubmit={onCorrect}
-          onCancel={() => setCorrecting(false)}
-        />
-      ) : (
-        <div className="flex flex-wrap gap-3">
-          <PrimaryButton onClick={onConfirm}>Evet</PrimaryButton>
-          <SecondaryButton onClick={() => setCorrecting(true)}>Düzelt</SecondaryButton>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Risk words (script 2.2): stop at once, no reading; 112 and the support note. */
 function Crisis({ onDone }: { onDone: () => void }) {
   return (
@@ -455,12 +403,8 @@ function Crisis({ onDone }: { onDone: () => void }) {
 }
 
 /** Calls /api/turn after every answer inside a scene ("checking"). */
-function useTurn(state: FlowState, dispatch: React.Dispatch<FlowAction>, onMild: () => void) {
+function useTurn(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
   const { phase, index, turn, journey, asked } = state;
-  const mild = useRef(onMild);
-  useEffect(() => {
-    mild.current = onMild;
-  });
   useEffect(() => {
     if (phase !== "checking") return;
     const sceneId = SCENE_ORDER[index];
@@ -481,11 +425,9 @@ function useTurn(state: FlowState, dispatch: React.Dispatch<FlowAction>, onMild:
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as Partial<TurnResult>;
         if (!res.ok || typeof data.distress !== "string") throw new Error(`turn ${res.status}`);
-        if (data.distress === "mild") mild.current();
         dispatch({
           type: "TURN_RESULT",
           followUp: data.followUp && typeof data.followUp.text === "string" ? data.followUp : null,
-          confirmation: typeof data.confirmation === "string" ? data.confirmation : null,
           short: data.short === true,
           distress: data.distress,
         });

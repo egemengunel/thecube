@@ -71,10 +71,9 @@ async function synthesize(voice: string, text: string): Promise<string> {
     return (r.data as { audio: { url: string } }).audio.url;
   }
   if (provider === "xai") {
-    // Calmer delivery: read slowly, and breathe between sentences.
-    // Breathe only at sentence ends, not after a mid-sentence "…".
-    const calm = `<slow>${text.replace(/([.?!]) +(?=\S)/g, "$1 [pause] ")}</slow>`;
-    const r = await fal.subscribe("xai/tts/v1", { input: { text: calm, voice: name as "ara", language: "tr" } });
+    // Natural pace, no extra pauses: the flow should move like a walk, not a meditation
+    // (team feedback 2026-12-06; the earlier <slow> + [pause] delivery felt too slow).
+    const r = await fal.subscribe("xai/tts/v1", { input: { text, voice: name as "ara", language: "tr" } });
     return (r.data as { audio: { url: string } }).audio.url;
   }
   throw new Error(`Unknown voice provider in "${voice}" (minimax|xai|gemini|gemini-flash|eleven2|eleven3:<voice>)`);

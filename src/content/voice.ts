@@ -22,11 +22,11 @@ export const DISTRESS_CLOSING_ID = "closing-distress";
 export const followUpClipId = (followUpId: string) => `followup-${followUpId.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
 export const clipFile = (id: string) => `/audio/${id}.mp3`;
 
-// Silences the script asks for (section 5: ~15 s for three breaths; section 7).
+// Short silences after the breathing lines (the script asks ~15 s; shortened so the walk keeps moving).
 const PAUSES_MS: Record<string, number> = {
-  "Birlikte üç nefes alalım…": 12000,
-  "Şimdi dikkatini nefesine getir. Birkaç nefes…": 6000,
-  "Hazır olduğunda gözlerini aç ve bulunduğun yere dön.": 2000,
+  "Birlikte üç nefes alalım…": 3000,
+  "Şimdi dikkatini nefesine getir. Birkaç nefes…": 2000,
+  "Hazır olduğunda gözlerini aç ve bulunduğun yere dön.": 500,
 };
 
 const clip = (id: string, text: string): VoiceClip =>
