@@ -66,10 +66,9 @@ async function generate(sceneId: SceneId, answer: string, previous: string | und
     card,
     resolved: resolveFields(card, ex),
     hasSceneRef: Boolean(sceneRef),
-    figureRefCount: cfg.figureRefs.length,
     hasPreviousImage: Boolean(previous),
     correction,
   });
-  const imageUrls = [...(sceneRef ? [sceneRef] : []), ...cfg.figureRefs, ...(previous ? [previous] : [])];
+  const imageUrls = [...(sceneRef ? [sceneRef] : []), ...(previous ? [previous] : [])];
   return { imageUrl: await generateImage(cfg, prompt, imageUrls, signal) };
 }

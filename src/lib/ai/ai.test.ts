@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SCENE_ORDER } from "@/content/types";
-import { getScene, IMAGE_SAFETY_RULES, STYLE_PROMPT } from "@/content/scenes";
+import { getScene } from "@/content/scenes";
+import { IMAGE_RULES, IMAGE_STYLE } from "./style";
 import { MAX_FOLLOW_UPS, SCENE_CARDS, getCard } from "./scene-cards";
 import { cleanPhrase, maxDistress, normaliseExtraction, resolveFields } from "./fields";
 import { confirmation, isShortAnswer, nextFollowUp } from "./turn";
@@ -155,20 +156,33 @@ describe("image prompt", () => {
 
   it("adds style, references, continuity and safety", () => {
     const r = resolveFields(cube, normaliseExtraction(cube, {}));
-    const p = buildImagePrompt({ card: cube, resolved: r, hasSceneRef: true, figureRefCount: 1, hasPreviousImage: true, correction: null });
-    expect(p.startsWith(STYLE_PROMPT)).toBe(true);
+    const p = buildImagePrompt({ card: cube, resolved: r, hasSceneRef: true, hasPreviousImage: true, correction: null });
+    expect(p.startsWith(IMAGE_STYLE)).toBe(true);
     expect(p).toContain("The first reference image is the art direction for this place");
-    expect(p).toContain("The next reference image shows the figure");
     expect(p).toContain("The last reference image is the previous scene");
-    expect(p.endsWith(IMAGE_SAFETY_RULES)).toBe(true);
+    expect(p.endsWith(IMAGE_RULES)).toBe(true);
+  });
+
+  it("never draws a person", () => {
+    for (const card of Object.values(SCENE_CARDS)) expect(card.template.replace(/\{\w+\}/g, "")).not.toMatch(/silhouette|figure/i);
+    expect(IMAGE_STYLE).not.toMatch(/silhouette/i);
+    expect(IMAGE_RULES).toContain("No people at all");
+  });
+
+  it("the room is empty unless the person puts something in it", () => {
+    const room = SCENE_CARDS.room;
+    const empty = fillTemplate(room.template, resolveFields(room, normaliseExtraction(room, {})));
+    expect(empty).toContain("completely empty, no furniture and no objects");
+    const bed = fillTemplate(room.template, resolveFields(room, normaliseExtraction(room, { fields: { room_objects: { tr: "köşede bir yatak", en: "a bed in the corner" } } })));
+    expect(bed).toContain("a bed in the corner");
+    expect(bed).not.toContain("completely empty");
   });
 
   it("a correction edits this scene's own image", () => {
     const r = resolveFields(cube, normaliseExtraction(cube, {}));
-    const p = buildImagePrompt({ card: cube, resolved: r, hasSceneRef: false, figureRefCount: 0, hasPreviousImage: true, correction: "make it rougher" });
+    const p = buildImagePrompt({ card: cube, resolved: r, hasSceneRef: false, hasPreviousImage: true, correction: "make it rougher" });
     expect(p).toContain("change only this: make it rougher");
     expect(p).not.toContain("previous scene");
-    expect(p).not.toContain("figure: draw");
   });
 
   it("splits Dev A's correction suffix", () => {
@@ -239,9 +253,6 @@ describe("image request", () => {
     expect(r.input).not.toHaveProperty("quality");
   });
 
-  it("reads figure references from env", () => {
-    expect(readConfig({ FIGURE_REFERENCE_URLS: "https://a.fal.media/1.png, junk ,https://a.fal.media/2.png" }).figureRefs).toHaveLength(2);
-  });
 });
 
 describe("analysis", () => {
