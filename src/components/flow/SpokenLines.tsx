@@ -6,6 +6,8 @@ import { voice } from "./voicePlayer";
 
 // A breath between spoken lines, for a slower, meditative rhythm.
 const LINE_GAP_MS = 1200;
+// After the last line, a short breath before moving on by itself.
+const AUTO_CONTINUE_MS = 1500;
 
 /**
  * Shows and speaks clips line by line; tap to skip to the end, then a button continues.
@@ -17,11 +19,14 @@ export function SpokenLines({
   buttonLabel,
   onDone,
   paused = false,
+  autoContinue = false,
 }: {
   clipIds: string[];
   buttonLabel: string;
   onDone: () => void;
   paused?: boolean;
+  /** Move on by itself after the last line (the button stays as a fallback). */
+  autoContinue?: boolean;
 }) {
   const [shown, setShown] = useState(1);
   const [finished, setFinished] = useState(false);
@@ -41,6 +46,10 @@ export function SpokenLines({
         }
       }
       setFinished(true);
+      if (autoContinue) {
+        await new Promise((r) => setTimeout(r, AUTO_CONTINUE_MS));
+        if (!controller.signal.aborted) onDone();
+      }
     })();
     return () => controller.abort();
     // Restart only when the lines change or after a pause.
@@ -51,6 +60,7 @@ export function SpokenLines({
     voice.stop();
     setShown(clipIds.length);
     setFinished(true);
+    if (autoContinue) onDone();
   };
 
   return (

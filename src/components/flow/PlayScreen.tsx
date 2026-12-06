@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_ANSWER_LENGTH, SCENE_ORDER } from "@/content/types";
 import { CLOSING_LINES, CRISIS_NOTE, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
@@ -95,7 +95,9 @@ function Play({
     if (state.phase === "done") router.replace("/result");
   }, [state.phase, router]);
 
-  useGeneration(state, dispatch);
+  // The image is revealed only after the waiting line has been spoken in full.
+  const waitingSpoken = useRef<Promise<unknown>>(Promise.resolve());
+  useGeneration(state, dispatch, waitingSpoken);
 
   const sceneId = SCENE_ORDER[Math.min(state.index, SCENE_ORDER.length - 1)];
   const scene = getScene(sceneId);
@@ -119,7 +121,8 @@ function Play({
           : [];
     if (ids.length === 0) return;
     const controller = new AbortController();
-    void voice.sayAll(ids, 0, controller.signal);
+    const spoken = voice.sayAll(ids, 0, controller.signal);
+    if (state.phase === "generating") waitingSpoken.current = spoken;
     return () => controller.abort();
   }, [state.phase, state.revising, state.revised, sceneId, silent]);
 
@@ -127,11 +130,7 @@ function Play({
   const correctionRoom = MAX_ANSWER_LENGTH - (state.journey.answers[sceneId]?.length ?? 0) - DUZELTME.length;
   const canRevise = !state.revised && correctionRoom > 0;
 
-  // Scenes after the first start with the guide's "put the last image aside" line.
-  const narrationIds = [
-    ...(state.index > 0 ? [phraseClipId("nextScene")] : []),
-    ...scene.narration.split("\n").map((_, i) => narrationClipId(sceneId, i)),
-  ];
+  const narrationIds = scene.narration.split("\n").map((_, i) => narrationClipId(sceneId, i));
 
   return (
     <Frame>
@@ -198,6 +197,7 @@ function Play({
               <SpokenLines
                 clipIds={OPENING_IDS}
                 buttonLabel="Başlayalım"
+                autoContinue
                 onDone={() => dispatch({ type: "BEGIN" })}
               />
             ) : (
@@ -218,6 +218,7 @@ function Play({
                 clipIds={narrationIds}
                 buttonLabel="Devam"
                 paused={paused}
+                autoContinue
                 onDone={() => dispatch({ type: "NARRATION_DONE" })}
               />
             </>
@@ -330,7 +331,11 @@ function Consent({ onStart }: { onStart: () => void }) {
 }
 
 /** Calls /api/scene whenever the flow enters "generating". */
-function useGeneration(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
+function useGeneration(
+  state: FlowState,
+  dispatch: React.Dispatch<FlowAction>,
+  waitingSpoken: React.RefObject<Promise<unknown>>,
+) {
   const { phase, index, attempt, journey } = state;
   useEffect(() => {
     if (phase !== "generating") return;
@@ -355,7 +360,9 @@ function useGeneration(state: FlowState, dispatch: React.Dispatch<FlowAction>) {
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as { imageUrl?: unknown };
         if (!res.ok || typeof data.imageUrl !== "string") throw new Error(`scene ${res.status}`);
-        dispatch({ type: "IMAGE_READY", url: data.imageUrl });
+        const url = data.imageUrl;
+        await waitingSpoken.current;
+        if (!controller.signal.aborted) dispatch({ type: "IMAGE_READY", url });
       })
       .catch((err) => {
         if (controller.signal.aborted) return;

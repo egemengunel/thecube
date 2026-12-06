@@ -109,18 +109,34 @@ class VoicePlayer {
     }
   }
 
+  /**
+   * Plays one file on the shared audio element. Each call uses its own listeners and only
+   * removes its own: an interrupted clip's late play() rejection must never touch the next
+   * clip's "ended" handler (that froze the guide after the first line).
+   */
   private playFile(src: string, signal: AbortSignal): Promise<boolean> {
     return new Promise((resolve) => {
       const audio = (this.audio ??= new Audio());
-      const done = (ok: boolean) => {
-        audio.onended = audio.onerror = null;
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        audio.removeEventListener("ended", onEnded);
+        audio.removeEventListener("error", onError);
+        signal.removeEventListener("abort", onAbort);
         resolve(ok);
       };
-      audio.onended = () => done(true);
-      audio.onerror = () => done(false);
-      signal.addEventListener("abort", () => (audio.pause(), done(false)), { once: true });
+      const onEnded = () => finish(true);
+      const onError = () => finish(false);
+      const onAbort = () => {
+        audio.pause();
+        finish(false);
+      };
+      audio.addEventListener("ended", onEnded);
+      audio.addEventListener("error", onError);
+      signal.addEventListener("abort", onAbort, { once: true });
       audio.src = src;
-      audio.play().catch(() => done(false));
+      audio.play().catch(() => finish(false));
     });
   }
 
