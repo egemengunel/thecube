@@ -12,6 +12,7 @@ import { StoryRecap } from "@/components/result/StoryRecap";
 import { Analysis } from "@/components/result/Analysis";
 import { SupportBox } from "@/components/result/SupportBox";
 import { ClosingNotes } from "@/components/result/ClosingNotes";
+import { StartOver } from "@/components/result/StartOver";
 
 function ResultInner() {
   const params = useSearchParams();
@@ -45,6 +46,7 @@ function ResultInner() {
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-10 py-10">
         <SupportBox />
         <ClosingNotes showShare={false} />
+        <StartOver />
       </main>
     );
   }
@@ -55,6 +57,7 @@ function ResultInner() {
       <StoryRecap journey={journey!} />
       <Analysis journey={journey!} demo={demo} />
       <ClosingNotes />
+      <StartOver />
     </main>
   );
 }
