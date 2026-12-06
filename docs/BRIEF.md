@@ -33,10 +33,15 @@ The source notes were written for an Instagram Reel; we're turning the same flow
 
 Each answer option maps 1:1 to an interpretation snippet already written in section 6 of the source notes, so **results can be fully deterministic (no AI required for the MVP)**. Each scene has a closing reflective question.
 
+## Decisions
+
+- **AI-first.** Generation (images, etc.) runs on a partner platform's services, on ~$100 of credits they're providing. Design for a budget: cache generations, cap calls per session, keep keys server-side. (Platform name/API: TBD.)
+
 ## Open product questions (to settle in Q&A)
 
+- Which partner platform/API, and which models (image, text, video?)
 - Answer input: multiple-choice only, or also free text (then AI interprets)?
-- Where does "generative media / AI" fit: generated images on the reveal, AI-written personalised summary, or neither for MVP?
+- What exactly gets generated: the user's cube/garden/horse image from their answers, a personalised written reading, both?
 - Accounts / saving results, or fully anonymous?
 - Sharing: "play it with a friend" share link / Instagram-story card?
 - "Keep the secret" mechanic — hide results unless the user chooses to reveal?
