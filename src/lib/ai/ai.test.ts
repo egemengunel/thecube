@@ -13,6 +13,9 @@ import { imageRequest } from "./image";
 import { readConfig } from "./config";
 import { RISK_MESSAGE, sceneData, systemPrompt, toPlainText, userPrompt } from "./analysis";
 import { Deduper } from "./dedupe";
+import { CLIP_MOTION, clipPrompt, clipRequest } from "./video";
+import { parseClipRequest } from "./clip-request";
+import { MAX_AUDIO_BYTES, cleanTranscript, parseTranscribeForm } from "./transcribe";
 
 const cube = getCard("cube");
 
@@ -328,5 +331,83 @@ describe("dedupe", () => {
     expect(d.has("k")).toBe(true);
     t = 1000;
     expect(d.has("k")).toBe(false);
+  });
+});
+
+describe("video clips", () => {
+  const img = (n: number) => `https://v3b.fal.media/files/b/x/${n}.jpg`;
+
+  it("has a camera movement for every scene", () => {
+    for (const id of SCENE_ORDER) expect(CLIP_MOTION[id]).toBeTruthy();
+  });
+
+  it("prompt is one continuous take, ends on the scene, and has no person", () => {
+    const horse = SCENE_CARDS.horse;
+    const p = clipPrompt("horse", horse, resolveFields(horse, normaliseExtraction(horse, { fields: { color: { tr: "doru", en: "bay" } } })));
+    expect(p).toContain("ONE CONTINUOUS TAKE");
+    expect(p).toContain("ends exactly on the last image");
+    expect(p).toContain("bay horse");
+    expect(p).toContain("No people at all");
+    expect(p).not.toContain("{");
+    expect(p).not.toMatch(/the silhouette|the figure/i);
+  });
+
+  it("asks H3 Max for first and last frame, Turbo 768P 10 s by default", () => {
+    const r = clipRequest(readConfig({}), "p", img(1), img(2));
+    expect(r.endpoint).toBe("minimax/h3-max-turbo/image-to-video");
+    expect(r.input).toMatchObject({ image_url: img(1), end_image_url: img(2), duration: 10, resolution: "768P", enable_safety_checker: true });
+    expect(r.estimatedCost).toBeCloseTo(0.4);
+    const max = clipRequest(readConfig({ VIDEO_MODEL: "max", CLIP_SECONDS: "99", CLIP_RESOLUTION: "480P" }), "p", img(1), img(2));
+    expect(max.endpoint).toBe("minimax/h3-max/image-to-video");
+    expect(max.input).toMatchObject({ duration: 15, resolution: "480P" });
+  });
+
+  it("video can be turned off", () => {
+    expect(readConfig({ VIDEO_MODEL: "off" }).videoModel).toBe("off");
+    expect(readConfig({}).videoModel).toBe("turbo");
+  });
+
+  it("validates clip requests", () => {
+    const base = { sessionId: "s", sceneId: "desert", answer: "gün batımı", toImageUrl: img(2), fromImageUrl: img(1) };
+    expect(parseClipRequest(base).ok).toBe(true);
+    expect(parseClipRequest({ ...base, fromImageUrl: undefined }).ok).toBe(false);
+    expect(parseClipRequest({ ...base, toImageUrl: "https://evil.example/x.jpg" }).ok).toBe(false);
+    const room = parseClipRequest({ ...base, sceneId: "room", fromImageUrl: undefined });
+    expect(room.ok).toBe(true);
+    expect(room.ok ? room.value.fromImageUrl : "x").toBeUndefined();
+  });
+
+  it("checkCaps enforces the daily video cap", () => {
+    const l = new Limiter();
+    expect(checkCaps(l, "clip", "s1", "ip1", 1)).toBeNull();
+    expect(checkCaps(l, "clip", "s2", "ip2", 1)).toBe("Daily video limit reached");
+  });
+});
+
+describe("speech to text", () => {
+  const form = (fields: Record<string, string | File>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(fields)) f.append(k, v);
+    return f;
+  };
+  const audio = (type: string, size = 5000) => new File([new Uint8Array(size)], "a", { type });
+
+  it("accepts recorder formats from every browser", () => {
+    expect(parseTranscribeForm(form({ sessionId: "s", audio: audio("audio/webm;codecs=opus") })).ok).toBe(true);
+    expect(parseTranscribeForm(form({ sessionId: "s", audio: audio("audio/mp4") })).ok).toBe(true);
+  });
+
+  it("rejects missing, empty, oversized or non-audio uploads", () => {
+    expect(parseTranscribeForm(null).ok).toBe(false);
+    expect(parseTranscribeForm(form({ audio: audio("audio/webm") })).ok).toBe(false);
+    expect(parseTranscribeForm(form({ sessionId: "s", audio: audio("image/png") })).ok).toBe(false);
+    expect(parseTranscribeForm(form({ sessionId: "s", audio: audio("audio/webm", 10) })).ok).toBe(false);
+    expect(parseTranscribeForm(form({ sessionId: "s", audio: audio("audio/webm", MAX_AUDIO_BYTES + 1) })).ok).toBe(false);
+  });
+
+  it("drops Whisper's subtitle hallucinations on silence, keeps real speech", () => {
+    expect(cleanTranscript("Altyazı M.K.")).toBe("");
+    expect(cleanTranscript("  İzlediğiniz için teşekkürler. ")).toBe("");
+    expect(cleanTranscript("Duvarda bir çatlak belirdi.  Elimle ittim.")).toBe("Duvarda bir çatlak belirdi. Elimle ittim.");
   });
 });

@@ -3,13 +3,16 @@
 import type { SceneId } from "@/content/types";
 
 export const SCENE_REFS: Partial<Record<SceneId, string>> = {
-  "room": "https://v3b.fal.media/files/b/0ab55607/n4hAtTmFDfIlqkhyDH1dc_room.webp",
-  "exit": "https://v3b.fal.media/files/b/0ab55607/n4hAtTmFDfIlqkhyDH1dc_room.webp",
-  "desert": "https://v3b.fal.media/files/b/0ab55607/YpYZuIUWoXsnI6eRsFZVJ_desert.webp",
-  "cube": "https://v3b.fal.media/files/b/0ab55607/YpYZuIUWoXsnI6eRsFZVJ_desert.webp",
-  "waterfall": "https://v3b.fal.media/files/b/0ab55607/uJgqE65VZsc5H6Qz8ci8__waterfall.webp",
-  "garden": "https://v3b.fal.media/files/b/0ab55608/PGejgYLxddspDbYVTa0L1_garden.webp",
-  "horse": "https://v3b.fal.media/files/b/0ab55607/YpYZuIUWoXsnI6eRsFZVJ_desert.webp",
-  "storm": "https://v3b.fal.media/files/b/0ab55608/WJeup8zTbjUryzcso0NTP_storm.webp",
-  "horizon": "https://v3b.fal.media/files/b/0ab55607/YpYZuIUWoXsnI6eRsFZVJ_desert.webp"
+  "room": "https://v3b.fal.media/files/b/0ab55711/yBpjzwp12lODO5Aozg3GQ_room.webp",
+  "exit": "https://v3b.fal.media/files/b/0ab55711/yBpjzwp12lODO5Aozg3GQ_room.webp",
+  "desert": "https://v3b.fal.media/files/b/0ab55711/Ky3jJQz3UDmJL5xzXXGaE_desert.webp",
+  "cube": "https://v3b.fal.media/files/b/0ab55711/Ky3jJQz3UDmJL5xzXXGaE_desert.webp",
+  "waterfall": "https://v3b.fal.media/files/b/0ab55712/oWIUTtuu-ctdUXm4Q1DEg_waterfall.webp",
+  "garden": "https://v3b.fal.media/files/b/0ab55712/QtUZtX0PkS_A3daobKOJ2_garden.webp",
+  "horse": "https://v3b.fal.media/files/b/0ab55711/Ky3jJQz3UDmJL5xzXXGaE_desert.webp",
+  "storm": "https://v3b.fal.media/files/b/0ab55712/KC0vOK2gBwz9rVaYx0H5e_storm.webp",
+  "horizon": "https://v3b.fal.media/files/b/0ab55711/Ky3jJQz3UDmJL5xzXXGaE_desert.webp"
 };
+
+/** First frame of the first video clip (the room): plain white, as if opening one's eyes. */
+export const OPENING_FRAME = "https://v3b.fal.media/files/b/0ab55712/U1lNG5b-o4Lp4wukMcB9E_opening.png";

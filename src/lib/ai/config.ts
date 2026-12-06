@@ -3,6 +3,14 @@
 
 export type ImageModel = "sunburst" | "klein";
 export type SunburstQuality = "low" | "medium" | "high";
+export type VideoModel = "turbo" | "max" | "off";
+export type ClipResolution = "480P" | "768P" | "1080P";
+
+/** fal list prices, USD per second of video (2026-12-06), for the spend log. */
+export const VIDEO_PRICE_PER_SECOND: Record<"turbo" | "max", Record<ClipResolution, number>> = {
+  turbo: { "480P": 0.025, "768P": 0.04, "1080P": 0.08 },
+  max: { "480P": 0.05, "768P": 0.08, "1080P": 0.16 },
+};
 
 /** fal endpoint ids, verified on fal.ai on 2026-12-06. */
 export const ENDPOINTS = {
@@ -14,6 +22,13 @@ export const ENDPOINTS = {
     edit: "blackforestlabs/flux-3/klein/edit-image",
     textToImage: "blackforestlabs/flux-3/klein/text-to-image",
   },
+  // H3 Max image-to-video takes a first and a last frame (end_image_url).
+  video: {
+    turbo: "minimax/h3-max-turbo/image-to-video",
+    max: "minimax/h3-max/image-to-video",
+  },
+  // Whisper v3 (fal edition): Turkish verified live, takes WebM (Chrome/Firefox) and MP4 (Safari).
+  stt: "fal-ai/wizper",
   llm: "openrouter/router",
 } as const;
 
@@ -41,6 +56,11 @@ export function readConfig(env: Env = process.env) {
     turnModel: env.LLM_MODEL || "anthropic/claude-haiku-4.5",
     analysisModel: env.ANALYSIS_MODEL || env.LLM_MODEL || "anthropic/claude-sonnet-4.5",
     dailyImageCap: intFrom(env.DAILY_IMAGE_CAP, 300),
+    // Video clips between scenes (H3 Max). Turbo 768P 10 s ≈ $0.40 a clip, ≈ $3.60 a full play.
+    videoModel: (env.VIDEO_MODEL === "off" || env.VIDEO_MODEL === "max" ? env.VIDEO_MODEL : "turbo") as VideoModel,
+    clipSeconds: Math.min(15, Math.max(5, intFrom(env.CLIP_SECONDS, 10))),
+    clipResolution: (env.CLIP_RESOLUTION === "480P" || env.CLIP_RESOLUTION === "1080P" ? env.CLIP_RESOLUTION : "768P") as ClipResolution,
+    dailyClipCap: intFrom(env.DAILY_CLIP_CAP, 150),
   };
 }
 
