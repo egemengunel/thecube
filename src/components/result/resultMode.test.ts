@@ -16,6 +16,8 @@ describe("resultMode", () => {
     expect(resultMode(j({ images: { room: "https://fal.media/x.png" } }))).toBe("full"));
   it("is stopped when the person chose to stop, even with answers", () =>
     expect(resultMode(j({ stopped: true, answers: { room: "beyaz" } }))).toBe("stopped"));
+  it("is stopped (no reading) for risk", () =>
+    expect(resultMode(j({ stopped: true, distress: "risk", answers: { room: "beyaz" } }))).toBe("stopped"));
   it("is stopped when the person stopped before answering anything", () =>
     expect(resultMode(j({ stopped: true }))).toBe("stopped"));
 });
