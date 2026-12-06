@@ -15,15 +15,15 @@ describe("parseSceneRequest", () => {
   it.each([
     ["unknown scene", { ...ok, sceneId: "moon" }],
     ["empty answer", { ...ok, answer: "   " }],
-    ["too long answer", { ...ok, answer: "a".repeat(1001) }],
+    ["too long answer", { ...ok, answer: "a".repeat(2001) }],
     ["missing session", { sceneId: "cube", answer: "x" }],
     ["not an object", "hello"],
   ])("rejects %s", (_name, body) => {
     expect(parseSceneRequest(body).ok).toBe(false);
   });
 
-  it("accepts exactly 1000 characters", () => {
-    expect(parseSceneRequest({ ...ok, answer: "a".repeat(1000) }).ok).toBe(true);
+  it("accepts exactly 2000 characters", () => {
+    expect(parseSceneRequest({ ...ok, answer: "a".repeat(2000) }).ok).toBe(true);
   });
 
   it.each(["/scenes/room.webp", "http://v3.fal.media/x.png", "https://evil.example.com/x.png", "javascript:alert(1)"])(

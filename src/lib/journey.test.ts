@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SCENE_ORDER } from "@/content/types";
 import {
+  ownWords,
   currentSceneIndex,
   isComplete,
   loadJourney,
@@ -73,5 +74,11 @@ describe("journey", () => {
     for (const id of SCENE_ORDER) j = withAnswer(j, id, "x");
     expect(currentSceneIndex(j)).toBe(SCENE_ORDER.length);
     expect(isComplete(j)).toBe(true);
+  });
+});
+
+describe("ownWords", () => {
+  it("keeps only what the person wrote", () => {
+    expect(ownWords("beyaz bir oda\nSoru: Odada ışık nasıl?\nCevap: loş\nDüzeltme: sarı olsun")).toBe("beyaz bir oda loş sarı olsun");
   });
 });

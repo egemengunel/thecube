@@ -2,6 +2,7 @@
 
 import { SCENE_ORDER, type Journey } from "@/content/types";
 import { getScene } from "@/content/scenes";
+import { ownWords } from "@/lib/journey";
 
 // Shown until a generated image exists for a scene.
 const PLACEHOLDER_GRADIENTS = [
@@ -72,7 +73,7 @@ export function StoryRecap({ journey }: { journey: Journey }) {
                   {i + 1} / {SCENE_ORDER.length} · {title}
                 </p>
                 <p className="mt-2 font-serif text-lg leading-snug text-dusk-900">
-                  {answer ? `“${answer}”` : "Bu sahneyi atladın."}
+                  {answer ? `“${ownWords(answer)}”` : "Bu sahneyi atladın."}
                 </p>
               </div>
             </article>

@@ -81,3 +81,16 @@ export function currentSceneIndex(j: Journey): number {
 export function isComplete(j: Journey): boolean {
   return currentSceneIndex(j) === SCENE_ORDER.length;
 }
+
+/**
+ * Only the person's own words from a scene's text: the first answer, then each "Cevap: …"
+ * (follow-ups and confirmations are stored as "Soru: …\nCevap: …" lines for /api/turn).
+ */
+export function ownWords(sceneText: string): string {
+  return sceneText
+    .split("\n")
+    .filter((line) => !line.startsWith("Soru: "))
+    .map((line) => line.replace(/^(Cevap|Düzeltme): /, ""))
+    .filter((line) => line.trim())
+    .join(" ");
+}

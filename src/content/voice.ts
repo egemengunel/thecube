@@ -2,6 +2,7 @@
 // `npm run voice -- --voice <voice>` into public/audio/<id>.mp3 and listed in voice-manifest.json.
 import type { SceneId } from "./types";
 import { CLOSING_LINES, DISTRESS_CLOSING, OPENING_LINES, PHRASES, scenes } from "./scenes";
+import { SCENE_CARDS } from "@/lib/ai/scene-cards";
 
 /** `pauseAfterMs`: silence the player keeps after the clip (works with any TTS provider). */
 export type VoiceClip = { id: string; text: string; pauseAfterMs?: number };
@@ -17,6 +18,8 @@ export const waitingClipId = (scene: SceneId) => `${scene}-wait`;
 export const phraseClipId = (key: PhraseKey) =>
   `phrase-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
 export const DISTRESS_CLOSING_ID = "closing-distress";
+/** Follow-up ids from /api/turn look like "room.light". */
+export const followUpClipId = (followUpId: string) => `followup-${followUpId.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
 export const clipFile = (id: string) => `/audio/${id}.mp3`;
 
 // Silences the script asks for (section 5: ~15 s for three breaths; section 7).
@@ -43,10 +46,15 @@ export function voiceClips(): VoiceClip[] {
   CLOSING_LINES.forEach((t, i) => clips.push(clip(closingClipId(i), t)));
   clips.push(clip(DISTRESS_CLOSING_ID, DISTRESS_CLOSING));
   for (const key of Object.keys(PHRASES) as PhraseKey[]) clips.push(clip(phraseClipId(key), PHRASES[key]));
+  // Dev C's follow-up questions (script, "Görsel motoru için" per scene).
+  for (const card of Object.values(SCENE_CARDS)) {
+    for (const f of card.fields) if (f.followUp) clips.push(clip(followUpClipId(`${card.id}.${f.key}`), f.followUp));
+  }
   return clips;
 }
 
 const byId = new Map(voiceClips().map((c) => [c.id, c]));
+export const hasClip = (id: string) => byId.has(id);
 export const getClip = (id: string): VoiceClip => {
   const c = byId.get(id);
   if (!c) throw new Error(`Unknown voice clip: ${id}`);

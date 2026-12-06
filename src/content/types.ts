@@ -44,4 +44,4 @@ export type Journey = {
   stopped?: boolean;
 };
 
-export const MAX_ANSWER_LENGTH = 1000;
+export const MAX_ANSWER_LENGTH = 2000;

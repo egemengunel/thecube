@@ -3,17 +3,29 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_ANSWER_LENGTH, SCENE_ORDER } from "@/content/types";
-import { CLOSING_LINES, CRISIS_NOTE, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
+import { CLOSING_LINES, CRISIS_NOTE, DISTRESS_CLOSING, OPENING_LINES, PHRASES, SAFETY_NOTE, getScene } from "@/content/scenes";
 import {
   DISTRESS_CLOSING_ID,
   closingClipId,
+  followUpClipId,
+  hasClip,
+  hintClipId,
   narrationClipId,
   openingClipId,
   phraseClipId,
   waitingClipId,
 } from "@/content/voice";
 import { loadFlow, loadJourney, saveFlow, saveJourney } from "@/lib/journey";
-import { flowReducer, snapshotOf, type FlowAction, type FlowSnapshot, type FlowState } from "./flowReducer";
+import {
+  HINT_FOLLOW_UP,
+  flowReducer,
+  qa,
+  snapshotOf,
+  type FlowAction,
+  type FlowSnapshot,
+  type FlowState,
+  type TurnResult,
+} from "./flowReducer";
 import { SceneImage } from "./SceneImage";
 import { AnswerBox, TextAnswer } from "./AnswerBox";
 import { SpokenLines } from "./SpokenLines";
@@ -73,7 +85,7 @@ function Play({
   const router = useRouter();
   const [opening, setOpening] = useState(false);
   const [paused, setPaused] = useState(false);
-  const canStop = !["intro", "closing", "done"].includes(state.phase);
+  const canStop = !["intro", "closing", "crisis", "done"].includes(state.phase);
   const silent = needsTap || paused;
 
   useEffect(() => {
@@ -99,6 +111,18 @@ function Play({
   const waitingSpoken = useRef<Promise<unknown>>(Promise.resolve());
   useGeneration(state, dispatch, waitingSpoken);
 
+  // Mild distress (script 2.2): offer a break, once per scene.
+  const breakOffered = useRef(-1);
+  useTurn(state, dispatch, () => {
+    if (breakOffered.current === state.index) return;
+    breakOffered.current = state.index;
+    setPaused(true);
+  });
+
+  useEffect(() => {
+    if (state.phase === "crisis") voice.stop();
+  }, [state.phase]);
+
   const sceneId = SCENE_ORDER[Math.min(state.index, SCENE_ORDER.length - 1)];
   const scene = getScene(sceneId);
   const userImage = state.journey.images[sceneId];
@@ -118,17 +142,22 @@ function Play({
           : [phraseClipId("ok"), waitingClipId(sceneId)]
         : state.phase === "reveal" && !state.revised
           ? [phraseClipId("revise")]
-          : [];
+          : state.phase === "followup" && state.followUp
+            ? [state.followUp.id === HINT_FOLLOW_UP ? hintClipId(sceneId) : followUpClipId(state.followUp.id)].filter(hasClip)
+            : [];
     if (ids.length === 0) return;
     const controller = new AbortController();
     const spoken = voice.sayAll(ids, 0, controller.signal);
     if (state.phase === "generating") waitingSpoken.current = spoken;
     return () => controller.abort();
-  }, [state.phase, state.revising, state.revised, sceneId, silent]);
+  }, [state.phase, state.revising, state.revised, state.followUp, sceneId, silent]);
 
   // Room left for a correction inside the answer limit.
   const correctionRoom = MAX_ANSWER_LENGTH - (state.journey.answers[sceneId]?.length ?? 0) - DUZELTME.length;
   const canRevise = !state.revised && correctionRoom > 0;
+  // Room left for a follow-up or confirmation answer.
+  const sceneText = state.journey.answers[sceneId] ?? "";
+  const roomFor = (question: string) => MAX_ANSWER_LENGTH - sceneText.length - qa(question, "").length;
 
   const narrationIds = scene.narration.split("\n").map((_, i) => narrationClipId(sceneId, i));
 
@@ -146,7 +175,7 @@ function Play({
         </button>
       )}
       <div className="relative z-10 flex h-full flex-col px-6 pb-8 pt-6 sm:px-12 sm:pb-14 lg:px-20 lg:pb-20">
-        {state.phase !== "intro" && state.phase !== "closing" && <Progress index={state.index} />}
+        {!["intro", "closing", "crisis"].includes(state.phase) && <Progress index={state.index} />}
 
         <div className="mt-auto flex w-full max-w-xl flex-col gap-5 lg:max-w-2xl">
           {needsTap && (
@@ -235,6 +264,39 @@ function Play({
               />
             </>
           )}
+
+          {state.phase === "checking" && (
+            <p aria-label="Rehber dinliyor" className="font-serif text-3xl tracking-[0.4em] text-white/80 animate-pulse">
+              …
+            </p>
+          )}
+
+          {state.phase === "followup" && state.followUp && (
+            <div key={state.followUp.id} className="flex flex-col gap-4 animate-fade-in">
+              <SceneTitle>{scene.title}</SceneTitle>
+              <p className="font-serif text-xl leading-snug text-white sm:text-3xl">{state.followUp.text}</p>
+              <TextAnswer
+                placeholder="Aklına ilk gelen…"
+                maxLength={Math.max(1, roomFor(state.followUp.text))}
+                onSubmit={(answer) => dispatch({ type: "SUBMIT", answer })}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Chip onClick={() => dispatch({ type: "SUBMIT", answer: "Bilmiyorum." })}>Bilmiyorum</Chip>
+              </div>
+            </div>
+          )}
+
+          {state.phase === "confirming" && state.confirmation && (
+            <Confirmation
+              text={state.confirmation}
+              sceneTitle={scene.title}
+              maxLength={Math.max(1, roomFor(state.confirmation))}
+              onConfirm={() => dispatch({ type: "CONFIRM" })}
+              onCorrect={(answer) => dispatch({ type: "SUBMIT", answer })}
+            />
+          )}
+
+          {state.phase === "crisis" && <Crisis onDone={() => dispatch({ type: "FINISH" })} />}
 
           {state.phase === "generating" && (
             <p className="font-serif text-xl leading-snug text-white animate-fade-in sm:text-3xl">
@@ -330,6 +392,112 @@ function Consent({ onStart }: { onStart: () => void }) {
   );
 }
 
+/** Teyit (script 1.2 rule 5): the person's own words back; they confirm or correct. */
+function Confirmation({
+  text,
+  sceneTitle,
+  maxLength,
+  onConfirm,
+  onCorrect,
+}: {
+  text: string;
+  sceneTitle: string;
+  maxLength: number;
+  onConfirm: () => void;
+  onCorrect: (answer: string) => void;
+}) {
+  const [correcting, setCorrecting] = useState(false);
+  return (
+    <div className="flex flex-col gap-4 animate-fade-in">
+      <SceneTitle>{sceneTitle}</SceneTitle>
+      <p className="font-serif text-xl leading-snug text-white sm:text-3xl">{text}</p>
+      {correcting ? (
+        <TextAnswer
+          placeholder="Nasıl olmalı?"
+          submitLabel="Devam"
+          maxLength={maxLength}
+          onSubmit={onCorrect}
+          onCancel={() => setCorrecting(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <PrimaryButton onClick={onConfirm}>Evet</PrimaryButton>
+          <SecondaryButton onClick={() => setCorrecting(true)}>Düzelt</SecondaryButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Risk words (script 2.2): stop at once, no reading; 112 and the support note. */
+function Crisis({ onDone }: { onDone: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col gap-5 animate-fade-in">
+      <p className="font-serif text-2xl leading-snug text-white sm:text-4xl">{CRISIS_NOTE}</p>
+      <a
+        href="tel:112"
+        className="self-start rounded-full bg-white px-6 py-3 text-base font-semibold text-[#1d1726] transition active:scale-95"
+      >
+        112
+      </a>
+      <p className="font-serif text-lg leading-relaxed text-white/85 sm:text-2xl">{DISTRESS_CLOSING}</p>
+      <SecondaryButton onClick={onDone}>Devam</SecondaryButton>
+    </div>
+  );
+}
+
+/** Calls /api/turn after every answer inside a scene ("checking"). */
+function useTurn(state: FlowState, dispatch: React.Dispatch<FlowAction>, onMild: () => void) {
+  const { phase, index, turn, journey, asked } = state;
+  const mild = useRef(onMild);
+  useEffect(() => {
+    mild.current = onMild;
+  });
+  useEffect(() => {
+    if (phase !== "checking") return;
+    const sceneId = SCENE_ORDER[index];
+    const controller = new AbortController();
+    // Turns take ~2–4 s; don't keep the person waiting on a stuck request.
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 20000);
+
+    fetch("/api/turn", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({ sessionId: journey.sessionId, sceneId, answer: journey.answers[sceneId], followUpsAsked: asked }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as Partial<TurnResult>;
+        if (!res.ok || typeof data.distress !== "string") throw new Error(`turn ${res.status}`);
+        if (data.distress === "mild") mild.current();
+        dispatch({
+          type: "TURN_RESULT",
+          followUp: data.followUp && typeof data.followUp.text === "string" ? data.followUp : null,
+          confirmation: typeof data.confirmation === "string" ? data.confirmation : null,
+          short: data.short === true,
+          distress: data.distress,
+        });
+      })
+      .catch((err) => {
+        // Unmounted or moved on: nothing to do. A timeout still moves on.
+        if (controller.signal.aborted && !timedOut) return;
+        console.error(err);
+        dispatch({ type: "TURN_FAILED" });
+      })
+      .finally(() => clearTimeout(timeout));
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, index, turn]);
+}
+
 /** Calls /api/scene whenever the flow enters "generating". */
 function useGeneration(
   state: FlowState,
@@ -358,7 +526,12 @@ function useGeneration(
       }),
     })
       .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as { imageUrl?: unknown };
+        const data = (await res.json().catch(() => ({}))) as { imageUrl?: unknown; distress?: unknown };
+        // Script 2.2: risk words stop the flow at once, no image.
+        if (res.ok && data.distress === "risk") {
+          if (!controller.signal.aborted) dispatch({ type: "DISTRESS_RISK" });
+          return;
+        }
         if (!res.ok || typeof data.imageUrl !== "string") throw new Error(`scene ${res.status}`);
         const url = data.imageUrl;
         await waitingSpoken.current;
@@ -422,6 +595,18 @@ function Progress({ index }: { index: number }) {
 function SceneTitle({ children }: { children: React.ReactNode }) {
   return (
     <p className="text-xs uppercase tracking-[0.3em] text-white/70">{children}</p>
+  );
+}
+
+function Chip({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-full border border-white/30 bg-black/20 px-3.5 py-1.5 text-xs text-white/85 backdrop-blur-md transition hover:border-white/60 active:scale-95"
+    >
+      {children}
+    </button>
   );
 }
 
